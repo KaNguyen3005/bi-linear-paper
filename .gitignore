@@ -12,8 +12,11 @@ htmlcov/
 venv/
 ENV/
 
+# Internal execution artifacts
+.superpowers/
+
 # Project Data & Checkpoints
-data/raw/
+data/
 results/checkpoints/
 *.pt
 
