@@ -1,7 +1,7 @@
 # tests/test_hirota_architecture_diagram.py
 from pathlib import Path
 import xml.etree.ElementTree as ET
-import sys
+from src.models.inspect_model import inspect_hirota_architecture
 
 def test_drawio_architecture_diagram():
     repo_root = Path(__file__).resolve().parent.parent
@@ -19,19 +19,18 @@ def test_drawio_architecture_diagram():
     assert "BiLSTM" in content or "LSTM" in content
     assert "Embedding" in content
 
-def test_python_architecture_plotter(tmp_path):
-    repo_root = Path(__file__).resolve().parent.parent
-    script_path = repo_root / "paper" / "figures" / "src" / "plot_hirota_architecture.py"
-
-    assert script_path.exists(), f"Plotter script {script_path} does not exist"
-
-    # Import and run directly into tmp_path to prevent mutating tracked git repository files
-    sys.path.insert(0, str(repo_root))
-    from paper.figures.src.plot_hirota_architecture import plot_hirota_architecture
-
-    plot_hirota_architecture(tmp_path)
-    pdf_out = tmp_path / "hirota_binn_architecture.pdf"
-    png_out = tmp_path / "hirota_binn_architecture.png"
-
-    assert pdf_out.exists() and pdf_out.stat().st_size > 5000
-    assert png_out.exists() and png_out.stat().st_size > 5000
+def test_pytorch_architecture_inspector(tmp_path):
+    report_file = tmp_path / "test_arch.md"
+    summary_text = inspect_hirota_architecture(
+        vocab_size=100,
+        embed_dim=32,
+        hidden_dim=32,
+        num_classes=3,
+        batch_size=2,
+        seq_len=10,
+        output_path=report_file
+    )
+    assert "HirotaBiNN" in summary_text
+    assert "HirotaBilinearFusion" in summary_text
+    assert report_file.exists()
+    assert report_file.read_text(encoding="utf-8").startswith("# Hirota-BiNN Architecture Summary")
