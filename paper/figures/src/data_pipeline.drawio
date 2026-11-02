@@ -1,0 +1,94 @@
+<mxGraphModel dx="1200" dy="700" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1200" pageHeight="600" math="0" shadow="0">
+  <root>
+    <mxCell id="0" />
+    <mxCell id="1" parent="0" />
+    
+    <mxCell id="title" value="&lt;b style=&quot;font-size: 15px;&quot;&gt;Figure 1: End-to-End Vietnamese Student Feedback (UIT-VSFC) Data Pipeline &amp;amp; PyTorch Batching Architecture&lt;/b&gt;" style="text;html=1;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontColor=#111111;" vertex="1" parent="1">
+      <mxGeometry x="40" y="25" width="1080" height="35" as="geometry" />
+    </mxCell>
+
+    <mxCell id="stage1" value="Stage 1: Raw Data Ingestion" style="swimlane;startSize=34;rounded=1;arcSize=6;fillColor=#F8F9FA;strokeColor=#1A1A1A;strokeWidth=1.5;fontColor=#000000;fontStyle=1;fontSize=12;html=1;" vertex="1" parent="1">
+      <mxGeometry x="40" y="80" width="230" height="370" as="geometry" />
+    </mxCell>
+    
+    <mxCell id="s1_meta" value="&lt;b&gt;Corpus:&lt;/b&gt; UIT-VSFC&lt;br&gt;&lt;b&gt;Splits:&lt;/b&gt; Train, Val, Test&lt;br&gt;&lt;b&gt;Format:&lt;/b&gt; Text, Sentiment, Topic" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#4A4A4A;strokeWidth=1;align=left;spacingLeft=10;fontSize=11;html=1;" vertex="1" parent="stage1">
+      <mxGeometry x="15" y="45" width="200" height="65" as="geometry" />
+    </mxCell>
+
+    <mxCell id="s1_sample" value="&lt;b&gt;Raw Sentence:&lt;/b&gt;&lt;br&gt;&lt;i&gt;&quot;thầy dạy rất tốt!&quot;&lt;/i&gt;&lt;br&gt;&lt;hr&gt;&lt;b&gt;Sentiment:&lt;/b&gt; 2 (Positive)&lt;br&gt;&lt;b&gt;Topic:&lt;/b&gt; 0 (Lecturer)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#4A4A4A;strokeWidth=1;align=left;spacingLeft=10;fontSize=11;html=1;" vertex="1" parent="stage1">
+      <mxGeometry x="15" y="125" width="200" height="110" as="geometry" />
+    </mxCell>
+
+    <mxCell id="s1_source" value="&lt;b&gt;Module:&lt;/b&gt;&lt;br&gt;&lt;font face=&quot;Courier New&quot;&gt;src.data.download&lt;br&gt;load_or_download_uit_vsfc()&lt;/font&gt;" style="rounded=1;dashed=1;whiteSpace=wrap;html=1;fillColor=#F1F3F5;strokeColor=#666666;strokeWidth=1;align=center;fontSize=10;html=1;" vertex="1" parent="stage1">
+      <mxGeometry x="15" y="255" width="200" height="95" as="geometry" />
+    </mxCell>
+
+
+    <mxCell id="stage2" value="Stage 2: Text Preprocessing" style="swimlane;startSize=34;rounded=1;arcSize=6;fillColor=#F8F9FA;strokeColor=#1A1A1A;strokeWidth=1.5;fontColor=#000000;fontStyle=1;fontSize=12;html=1;" vertex="1" parent="1">
+      <mxGeometry x="320" y="80" width="230" height="370" as="geometry" />
+    </mxCell>
+
+    <mxCell id="s2_clean" value="&lt;b&gt;clean_text(text):&lt;/b&gt;&lt;br&gt;• Lowercase conversion&lt;br&gt;• Punctuation padding: &lt;i&gt;' ! '&lt;/i&gt;&lt;br&gt;• Whitespace collapse&lt;br&gt;&lt;i&gt;&quot;thầy dạy rất tốt !&quot;&lt;/i&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#4A4A4A;strokeWidth=1;align=left;spacingLeft=10;fontSize=11;html=1;" vertex="1" parent="stage2">
+      <mxGeometry x="15" y="45" width="200" height="90" as="geometry" />
+    </mxCell>
+
+    <mxCell id="s2_tok" value="&lt;b&gt;tokenize(text):&lt;/b&gt;&lt;br&gt;• Whitespace tokenization&lt;br&gt;&lt;b&gt;Resulting Tokens:&lt;/b&gt;&lt;br&gt;[&quot;thầy&quot;, &quot;dạy&quot;, &quot;rất&quot;, &quot;tốt&quot;, &quot;!&quot;]" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#4A4A4A;strokeWidth=1;align=left;spacingLeft=10;fontSize=11;html=1;" vertex="1" parent="stage2">
+      <mxGeometry x="15" y="150" width="200" height="85" as="geometry" />
+    </mxCell>
+
+    <mxCell id="s2_source" value="&lt;b&gt;Module:&lt;/b&gt;&lt;br&gt;&lt;font face=&quot;Courier New&quot;&gt;src.data.preprocessor&lt;br&gt;clean_text(), tokenize()&lt;/font&gt;" style="rounded=1;dashed=1;whiteSpace=wrap;html=1;fillColor=#F1F3F5;strokeColor=#666666;strokeWidth=1;align=center;fontSize=10;html=1;" vertex="1" parent="stage2">
+      <mxGeometry x="15" y="255" width="200" height="95" as="geometry" />
+    </mxCell>
+
+
+    <mxCell id="stage3" value="Stage 3: Vocabulary Mapping" style="swimlane;startSize=34;rounded=1;arcSize=6;fillColor=#F8F9FA;strokeColor=#1A1A1A;strokeWidth=1.5;fontColor=#000000;fontStyle=1;fontSize=12;html=1;" vertex="1" parent="1">
+      <mxGeometry x="600" y="80" width="230" height="370" as="geometry" />
+    </mxCell>
+
+    <mxCell id="s3_rules" value="&lt;b&gt;Vocabulary.build():&lt;/b&gt;&lt;br&gt;• Built strictly on Train split&lt;br&gt;• Filter: freq ≥ min_freq (2)&lt;br&gt;• Special tokens:&lt;br&gt;  - &amp;lt;pad&amp;gt;: ID 0&lt;br&gt;  - &amp;lt;unk&amp;gt;: ID 1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#4A4A4A;strokeWidth=1;align=left;spacingLeft=10;fontSize=11;html=1;" vertex="1" parent="stage3">
+      <mxGeometry x="15" y="45" width="200" height="95" as="geometry" />
+    </mxCell>
+
+    <mxCell id="s3_encode" value="&lt;b&gt;encode(tokens):&lt;/b&gt;&lt;br&gt;Maps word string to index ID&lt;br&gt;&lt;b&gt;Sample Encoded IDs:&lt;/b&gt;&lt;br&gt;[45, 12, 89, 102, 14]" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#4A4A4A;strokeWidth=1;align=left;spacingLeft=10;fontSize=11;html=1;" vertex="1" parent="stage3">
+      <mxGeometry x="15" y="155" width="200" height="80" as="geometry" />
+    </mxCell>
+
+    <mxCell id="s3_source" value="&lt;b&gt;Module &amp;amp; Artifact:&lt;/b&gt;&lt;br&gt;&lt;font face=&quot;Courier New&quot;&gt;src.data.vocab.Vocabulary&lt;br&gt;data/processed/vocab.json&lt;/font&gt;" style="rounded=1;dashed=1;whiteSpace=wrap;html=1;fillColor=#F1F3F5;strokeColor=#666666;strokeWidth=1;align=center;fontSize=10;html=1;" vertex="1" parent="stage3">
+      <mxGeometry x="15" y="255" width="200" height="95" as="geometry" />
+    </mxCell>
+
+
+    <mxCell id="stage4" value="Stage 4: PyTorch Batching" style="swimlane;startSize=34;rounded=1;arcSize=6;fillColor=#F8F9FA;strokeColor=#1A1A1A;strokeWidth=1.5;fontColor=#000000;fontStyle=1;fontSize=12;html=1;" vertex="1" parent="1">
+      <mxGeometry x="880" y="80" width="240" height="370" as="geometry" />
+    </mxCell>
+
+    <mxCell id="s4_dataset" value="&lt;b&gt;UITVSFCDataset(Dataset):&lt;/b&gt;&lt;br&gt;• Single-item indexing (__getitem__)&lt;br&gt;• Truncation: seq[:max_len=128]" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#4A4A4A;strokeWidth=1;align=left;spacingLeft=10;fontSize=11;html=1;" vertex="1" parent="stage4">
+      <mxGeometry x="15" y="45" width="210" height="65" as="geometry" />
+    </mxCell>
+
+    <mxCell id="s4_collate" value="&lt;b&gt;collate_batch(batch):&lt;/b&gt;&lt;br&gt;• Dynamic batch padding (L_batch)&lt;br&gt;• Shuffled DataLoader streaming" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#4A4A4A;strokeWidth=1;align=left;spacingLeft=10;fontSize=11;html=1;" vertex="1" parent="stage4">
+      <mxGeometry x="15" y="120" width="210" height="60" as="geometry" />
+    </mxCell>
+
+    <mxCell id="s4_tensors" value="&lt;b&gt;Output Tensors to GPU / Model:&lt;/b&gt;&lt;br&gt;• &lt;b&gt;input_ids:&lt;/b&gt; [B, L_batch] (Long)&lt;br&gt;• &lt;b&gt;lengths:&lt;/b&gt;   [B] (Long)&lt;br&gt;• &lt;b&gt;labels:&lt;/b&gt;    [B] (Long: 0/1/2)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#000000;strokeColor=#000000;strokeWidth=1;fontColor=#FFFFFF;align=left;spacingLeft=10;fontSize=11;html=1;" vertex="1" parent="stage4">
+      <mxGeometry x="15" y="190" width="210" height="75" as="geometry" />
+    </mxCell>
+
+    <mxCell id="s4_source" value="&lt;b&gt;Consumer Module:&lt;/b&gt;&lt;br&gt;&lt;font face=&quot;Courier New&quot;&gt;src.models (Embedding Layer)&lt;br&gt;nn.Embedding(num_embeddings, D)&lt;/font&gt;" style="rounded=1;dashed=1;whiteSpace=wrap;html=1;fillColor=#F1F3F5;strokeColor=#666666;strokeWidth=1;align=center;fontSize=10;html=1;" vertex="1" parent="stage4">
+      <mxGeometry x="15" y="275" width="210" height="75" as="geometry" />
+    </mxCell>
+
+    <mxCell id="edge1" value="Text records" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#1A1A1A;strokeWidth=1.5;endArrow=classic;endFill=1;fontSize=10;fontColor=#333333;" edge="1" source="stage1" target="stage2" parent="1">
+      <mxGeometry relative="1" as="geometry" />
+    </mxCell>
+
+    <mxCell id="edge2" value="Token list" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#1A1A1A;strokeWidth=1.5;endArrow=classic;endFill=1;fontSize=10;fontColor=#333333;" edge="1" source="stage2" target="stage3" parent="1">
+      <mxGeometry relative="1" as="geometry" />
+    </mxCell>
+
+    <mxCell id="edge3" value="Vocab &amp; IDs" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#1A1A1A;strokeWidth=1.5;endArrow=classic;endFill=1;fontSize=10;fontColor=#333333;" edge="1" source="stage3" target="stage4" parent="1">
+      <mxGeometry relative="1" as="geometry" />
+    </mxCell>
+
+  </root>
+</mxGraphModel>
