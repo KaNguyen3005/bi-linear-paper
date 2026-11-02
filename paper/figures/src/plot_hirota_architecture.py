@@ -5,18 +5,22 @@ import matplotlib.pyplot as plt
 from matplotlib.patches import FancyBboxPatch
 from pathlib import Path
 
-def draw_block(ax, x, y, width, height, title, subtitle="", fill="#F8F9FA", edge="#111111"):
+def draw_block(
+    ax, x, y, width, height, title, subtitle="",
+    fill="#F8F9FA", edge="#111111", text_color="#111111", subtitle_color="#444444"
+):
     box = FancyBboxPatch(
         (x, y), width, height,
         boxstyle="round,pad=0.03,rounding_size=0.06",
         facecolor=fill, edgecolor=edge, lw=1.3
     )
     ax.add_patch(box)
-    ax.text(x + width / 2.0, y + height / 2.0 + (0.12 if subtitle else 0.0), title,
-            ha="center", va="center", fontsize=9.5, fontweight="bold", color="#111111")
+    if title:
+        ax.text(x + width / 2.0, y + height / 2.0 + (0.12 if subtitle else 0.0), title,
+                ha="center", va="center", fontsize=9.5, fontweight="bold", color=text_color)
     if subtitle:
         ax.text(x + width / 2.0, y + height / 2.0 - 0.16, subtitle,
-                ha="center", va="center", fontsize=8.0, color="#444444")
+                ha="center", va="center", fontsize=8.0, color=subtitle_color)
 
 def draw_arrow(ax, x1, y1, x2, y2, label=""):
     ax.annotate(
@@ -54,8 +58,8 @@ def plot_hirota_architecture(export_dir: Path):
     draw_arrow(ax, 5.0, 5.5, 5.0, 4.7, "h_bwd")
 
     # 4. Masked Pooling
-    draw_block(ax, 2.0, 4.1, 1.8, 0.6, "Masked Pool", "f ∈ ℝ^H", fill="#F8F9FA")
-    draw_block(ax, 4.2, 4.1, 1.8, 0.6, "Masked Pool", "g ∈ ℝ^H", fill="#F8F9FA")
+    draw_block(ax, 2.0, 4.1, 1.8, 0.6, "Masked Pool", r"$f \in \mathbb{R}^H$", fill="#F8F9FA")
+    draw_block(ax, 4.2, 4.1, 1.8, 0.6, "Masked Pool", r"$g \in \mathbb{R}^H$", fill="#F8F9FA")
     draw_arrow(ax, 2.9, 4.1, 3.3, 3.5)
     draw_arrow(ax, 5.1, 4.1, 4.7, 3.5)
 
@@ -63,16 +67,19 @@ def plot_hirota_architecture(export_dir: Path):
     container = FancyBboxPatch((1.2, 1.8), 5.6, 1.7, boxstyle="round,pad=0.04", facecolor="#FAFAFA", edgecolor="#000000", lw=1.5, ls="--")
     ax.add_patch(container)
     ax.text(4.0, 3.25, "Hirota Bilinear Interaction Block", ha="center", va="center", fontsize=9.5, fontweight="bold")
-    ax.text(4.0, 2.85, "Differential: z_diff = (W1 f) ⊙ g - f ⊙ (W2 g)", ha="center", va="center", fontsize=8.5, color="#111111")
-    ax.text(4.0, 2.50, "Multiplicative: z_mult = (Wm f) ⊙ (Wm g)  |  Skip: [f || g]", ha="center", va="center", fontsize=8.0, color="#333333")
+    ax.text(4.0, 2.85, r"Differential: $z_{\mathrm{diff}} = (W_1 f) \odot g - f \odot (W_2 g)$", ha="center", va="center", fontsize=8.5, color="#111111")
+    ax.text(4.0, 2.50, r"Multiplicative: $z_{\mathrm{mult}} = (W_m f) \odot (W_m g)$  |  Skip: $[f \parallel g]$", ha="center", va="center", fontsize=8.0, color="#333333")
     ax.text(4.0, 2.15, "Projection + LayerNorm + GELU", ha="center", va="center", fontsize=8.0, fontstyle="italic", color="#222222")
 
     draw_arrow(ax, 4.0, 1.8, 4.0, 1.2, "[B, H]")
 
     # 6. Classifier Head
-    draw_block(ax, 2.2, 0.5, 3.6, 0.7, "", "", fill="#000000", edge="#000000")
-    ax.text(4.0, 0.88, "Sentiment Classifier Head", ha="center", va="center", fontsize=9.5, fontweight="bold", color="#FFFFFF")
-    ax.text(4.0, 0.62, "Linear(H, 3) ──► Logits [B, 3] (Neg/Neu/Pos)", ha="center", va="center", fontsize=8.0, color="#EAEAEA")
+    draw_block(
+        ax, 2.2, 0.5, 3.6, 0.7,
+        "Sentiment Classifier Head",
+        "Linear(H, 3) ──► Logits [B, 3] (Neg/Neu/Pos)",
+        fill="#000000", edge="#000000", text_color="#FFFFFF", subtitle_color="#EAEAEA"
+    )
 
     pdf_path = export_dir / "hirota_binn_architecture.pdf"
     png_path = export_dir / "hirota_binn_architecture.png"

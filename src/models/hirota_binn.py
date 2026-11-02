@@ -8,7 +8,7 @@ class HirotaBiNN(nn.Module):
     """
     Sequential Hirota Bilinear Neural Network (Hirota-BiNN) for text sentiment classification.
     Pipeline:
-      Embedding -> BiLSTM -> Masked Pooling -> HirotaBilinearFusion(fwd_pool, bwd_pool) -> Classifier
+      Embedding -> BiLSTM (pack_padded) -> Masked Mean-Pooling -> HirotaBilinearFusion -> Linear Classifier
     """
     def __init__(
         self,
@@ -35,17 +35,15 @@ class HirotaBiNN(nn.Module):
         )
 
         # Hirota Bilinear Fusion Layer connecting forward and backward context
+        # (Applies dropout internally at fusion output)
         self.hirota_fusion = HirotaBilinearFusion(
             hidden_dim=hidden_dim,
             out_dim=hidden_dim,
             dropout=dropout
         )
 
-        # Classifier head
-        self.classifier = nn.Sequential(
-            nn.Dropout(dropout),
-            nn.Linear(hidden_dim, num_classes)
-        )
+        # Classifier head (single projection to avoid redundant back-to-back dropouts)
+        self.classifier = nn.Linear(hidden_dim, num_classes)
 
     def forward(self, input_ids: torch.Tensor, lengths: Optional[torch.Tensor] = None) -> torch.Tensor:
         """
@@ -53,23 +51,33 @@ class HirotaBiNN(nn.Module):
         lengths: [B] optional actual sequence lengths
         returns: logits [B, num_classes]
         """
-        # [B, L] -> [B, L, embed_dim]
         embedded = self.embedding_dropout(self.embedding(input_ids))
 
-        # Recurrent pass: output shape [B, L, 2 * hidden_dim]
-        rnn_out, _ = self.rnn(embedded)
+        # Packed sequence handling to prevent backward LSTM from traversing trailing padding
+        if lengths is not None:
+            lengths_cpu = lengths.to(torch.device("cpu"), dtype=torch.int64)
+            packed_embedded = nn.utils.rnn.pack_padded_sequence(
+                embedded, lengths_cpu, batch_first=True, enforce_sorted=False
+            )
+            packed_out, _ = self.rnn(packed_embedded)
+            rnn_out, _ = nn.utils.rnn.pad_packed_sequence(
+                packed_out, batch_first=True, total_length=input_ids.size(1)
+            )
+        else:
+            rnn_out, _ = self.rnn(embedded)
+
         hidden_dim = self.rnn.hidden_size
         fwd_out = rnn_out[:, :, :hidden_dim]
         bwd_out = rnn_out[:, :, hidden_dim:]
 
-        # Mean-pooling over sequence dimension (ignoring padding if lengths provided)
+        # Sequence-level pooling
         if lengths is not None:
+            lengths_dev = lengths.to(input_ids.device)
             seq_len = input_ids.size(1)
-            device = input_ids.device
-            mask = torch.arange(seq_len, device=device).unsqueeze(0) < lengths.unsqueeze(1)
+            mask = torch.arange(seq_len, device=input_ids.device).unsqueeze(0) < lengths_dev.unsqueeze(1)
             mask_float = mask.unsqueeze(-1).float()  # [B, L, 1]
 
-            denom = lengths.unsqueeze(1).clamp(min=1).float()
+            denom = lengths_dev.unsqueeze(1).clamp(min=1).float()
             f_pool = (fwd_out * mask_float).sum(dim=1) / denom
             g_pool = (bwd_out * mask_float).sum(dim=1) / denom
         else:

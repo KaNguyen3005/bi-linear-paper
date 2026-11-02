@@ -1,7 +1,6 @@
 # tests/test_hirota_architecture_diagram.py
 from pathlib import Path
 import xml.etree.ElementTree as ET
-import subprocess
 import sys
 
 def test_drawio_architecture_diagram():
@@ -20,17 +19,19 @@ def test_drawio_architecture_diagram():
     assert "BiLSTM" in content or "LSTM" in content
     assert "Embedding" in content
 
-def test_python_architecture_plotter():
+def test_python_architecture_plotter(tmp_path):
     repo_root = Path(__file__).resolve().parent.parent
     script_path = repo_root / "paper" / "figures" / "src" / "plot_hirota_architecture.py"
-    export_dir = repo_root / "paper" / "figures" / "exports"
-    pdf_out = export_dir / "hirota_binn_architecture.pdf"
-    png_out = export_dir / "hirota_binn_architecture.png"
 
     assert script_path.exists(), f"Plotter script {script_path} does not exist"
 
-    result = subprocess.run([sys.executable, str(script_path)], capture_output=True, text=True)
-    assert result.returncode == 0, f"Plotter failed: {result.stderr}"
+    # Import and run directly into tmp_path to prevent mutating tracked git repository files
+    sys.path.insert(0, str(repo_root))
+    from paper.figures.src.plot_hirota_architecture import plot_hirota_architecture
+
+    plot_hirota_architecture(tmp_path)
+    pdf_out = tmp_path / "hirota_binn_architecture.pdf"
+    png_out = tmp_path / "hirota_binn_architecture.png"
 
     assert pdf_out.exists() and pdf_out.stat().st_size > 5000
     assert png_out.exists() and png_out.stat().st_size > 5000

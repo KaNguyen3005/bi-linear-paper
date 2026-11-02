@@ -4,8 +4,8 @@ from pathlib import Path
 from typing import Dict, Iterable, List, Union
 
 class Vocabulary:
-    PAD_TOKEN = "<pad>"
-    UNK_TOKEN = "<unk>"
+    PAD_TOKEN = "<pad>" #Id: 0
+    UNK_TOKEN = "<unk>" #Id: 1
 
     def __init__(self, token2idx: Dict[str, int]):
         self.token2idx = dict(token2idx)
