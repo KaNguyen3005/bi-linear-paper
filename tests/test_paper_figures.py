@@ -1,24 +1,22 @@
 # tests/test_paper_figures.py
 from pathlib import Path
-import subprocess
-import sys
+import xml.etree.ElementTree as ET
 
-def test_pipeline_diagram_generation():
+def test_drawio_diagram_source():
     repo_root = Path(__file__).resolve().parent.parent
-    src_script = repo_root / "paper" / "figures" / "src" / "generate_pipeline_diagram.py"
-    export_dir = repo_root / "paper" / "figures" / "exports"
-    pdf_path = export_dir / "data_pipeline.pdf"
-    png_path = export_dir / "data_pipeline.png"
+    drawio_file = repo_root / "paper" / "figures" / "src" / "data_pipeline.drawio"
 
-    assert src_script.exists(), f"Generator script {src_script} does not exist"
+    assert drawio_file.exists(), f"Draw.io diagram {drawio_file} does not exist"
+    assert drawio_file.stat().st_size > 1000, "Draw.io file is suspiciously small or empty"
 
-    # Execute generator script
-    result = subprocess.run([sys.executable, str(src_script)], capture_output=True, text=True)
-    assert result.returncode == 0, f"Generator failed with error: {result.stderr}"
+    # Validate well-formed XML
+    tree = ET.parse(drawio_file)
+    root = tree.getroot()
+    assert root.tag == "mxGraphModel", f"Expected root <mxGraphModel>, got <{root.tag}>"
 
-    # Verify exported assets exist and are non-empty
-    assert pdf_path.exists(), f"PDF output {pdf_path} was not created"
-    assert pdf_path.stat().st_size > 5000, "PDF output is suspiciously small or empty"
-
-    assert png_path.exists(), f"PNG output {png_path} was not created"
-    assert png_path.stat().st_size > 5000, "PNG output is suspiciously small or empty"
+    # Verify key pipeline stages are represented
+    xml_content = drawio_file.read_text(encoding="utf-8")
+    assert "Stage 1: Raw Data Ingestion" in xml_content
+    assert "Stage 2: Text Preprocessing" in xml_content
+    assert "Stage 3: Vocabulary Mapping" in xml_content
+    assert "Stage 4: PyTorch Batching" in xml_content
