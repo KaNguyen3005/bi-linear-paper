@@ -1,0 +1,71 @@
+<mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1200" pageHeight="800" math="0" shadow="0">
+  <root>
+    <mxCell id="0" />
+    <mxCell id="1" parent="0" />
+    
+    <mxCell id="title" value="&lt;b style=&quot;font-size: 15px;&quot;&gt;Figure 2: Architecture of the Proposed Sequential Hirota Bilinear Neural Network (Hirota-BiNN)&lt;/b&gt;" style="text;html=1;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontColor=#111111;" vertex="1" parent="1">
+      <mxGeometry x="50" y="20" width="1050" height="35" as="geometry" />
+    </mxCell>
+
+    <mxCell id="box_input" value="&lt;b&gt;1. Input Token Sequence [B, L]&lt;/b&gt;&lt;br&gt;&lt;i&gt;&quot;thầy dạy rất tốt !&quot;&lt;/i&gt;&lt;br&gt;Tokens: [x₁, x₂, x₃, ..., x_L]" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#222222;strokeWidth=1.5;align=center;fontSize=11;html=1;" vertex="1" parent="1">
+      <mxGeometry x="400" y="70" width="350" height="60" as="geometry" />
+    </mxCell>
+
+    <mxCell id="box_embed" value="&lt;b&gt;2. Embedding Layer&lt;/b&gt;&lt;br&gt;nn.Embedding(vocab_size, embed_dim, padding_idx=0) + Dropout&lt;br&gt;Outputs: Dense Embeddings [B, L, D]" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F8F9FA;strokeColor=#222222;strokeWidth=1.5;align=center;fontSize=11;html=1;" vertex="1" parent="1">
+      <mxGeometry x="380" y="160" width="390" height="65" as="geometry" />
+    </mxCell>
+
+    <mxCell id="edge_in_emb" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#111111;strokeWidth=1.5;endArrow=classic;endFill=1;" edge="1" source="box_input" target="box_embed" parent="1">
+      <mxGeometry relative="1" as="geometry" />
+    </mxCell>
+
+    <mxCell id="swim_bilstm" value="3. Bidirectional Recurrent Backbone (BiLSTM)" style="swimlane;startSize=28;rounded=1;arcSize=6;fillColor=#F1F3F5;strokeColor=#1A1A1A;strokeWidth=1.5;fontColor=#000000;fontStyle=1;fontSize=11;html=1;" vertex="1" parent="1">
+      <mxGeometry x="270" y="255" width="610" height="135" as="geometry" />
+    </mxCell>
+
+    <mxCell id="box_fwd" value="&lt;b&gt;Forward LSTM (h_fwd)&lt;/b&gt;&lt;br&gt;Sequential hidden states: [B, L, H]&lt;br&gt;Masked Mean-Pooling: &lt;b&gt;f ∈ ℝ^H&lt;/b&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#333333;strokeWidth=1.2;align=center;fontSize=10.5;html=1;" vertex="1" parent="swim_bilstm">
+      <mxGeometry x="25" y="40" width="260" height="75" as="geometry" />
+    </mxCell>
+
+    <mxCell id="box_bwd" value="&lt;b&gt;Backward LSTM (h_bwd)&lt;/b&gt;&lt;br&gt;Sequential hidden states: [B, L, H]&lt;br&gt;Masked Mean-Pooling: &lt;b&gt;g ∈ ℝ^H&lt;/b&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#333333;strokeWidth=1.2;align=center;fontSize=10.5;html=1;" vertex="1" parent="swim_bilstm">
+      <mxGeometry x="325" y="40" width="260" height="75" as="geometry" />
+    </mxCell>
+
+    <mxCell id="edge_emb_bilstm" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#111111;strokeWidth=1.5;endArrow=classic;endFill=1;" edge="1" source="box_embed" target="swim_bilstm" parent="1">
+      <mxGeometry relative="1" as="geometry" />
+    </mxCell>
+
+    <mxCell id="swim_hirota" value="4. Hirota Bilinear Interaction Layer (Discrete D_x Operator Fusion)" style="swimlane;startSize=30;rounded=1;arcSize=6;fillColor=#EAEAEA;strokeColor=#000000;strokeWidth=2;fontColor=#000000;fontStyle=1;fontSize=12;html=1;" vertex="1" parent="1">
+      <mxGeometry x="200" y="420" width="750" height="190" as="geometry" />
+    </mxCell>
+
+    <mxCell id="box_diff" value="&lt;b&gt;Hirota Differential Term (z_diff)&lt;/b&gt;&lt;br&gt;z_diff = (W₁ f) ⊙ g - f ⊙ (W₂ g)&lt;br&gt;&lt;i&gt;Captures directional sentiment polarity shifts&lt;/i&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#222222;strokeWidth=1.2;align=center;fontSize=10.5;html=1;" vertex="1" parent="swim_hirota">
+      <mxGeometry x="25" y="45" width="335" height="65" as="geometry" />
+    </mxCell>
+
+    <mxCell id="box_mult" value="&lt;b&gt;Symmetric Multiplicative Term (z_mult)&lt;/b&gt;&lt;br&gt;z_mult = (W_m f) ⊙ (W_m g)&lt;br&gt;&lt;i&gt;Cross-branch multiplicative feature fusion&lt;/i&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#222222;strokeWidth=1.2;align=center;fontSize=10.5;html=1;" vertex="1" parent="swim_hirota">
+      <mxGeometry x="390" y="45" width="335" height="65" as="geometry" />
+    </mxCell>
+
+    <mxCell id="box_fuse" value="&lt;b&gt;Linear Skip &amp;amp; Normalization:&lt;/b&gt; z_skip = W_s [f || g]&lt;br&gt;h_fused = LayerNorm( W_proj [z_diff || z_mult || z_skip] + b ) ──► GELU ──► Dropout(p=0.3)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#222222;strokeWidth=1.2;align=center;fontSize=11;html=1;" vertex="1" parent="swim_hirota">
+      <mxGeometry x="25" y="125" width="700" height="50" as="geometry" />
+    </mxCell>
+
+    <mxCell id="edge_f_hirota" value="f ∈ ℝ^H" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#111111;strokeWidth=1.5;endArrow=classic;endFill=1;fontSize=10;" edge="1" source="box_fwd" target="swim_hirota" parent="1">
+      <mxGeometry relative="1" as="geometry" />
+    </mxCell>
+
+    <mxCell id="edge_g_hirota" value="g ∈ ℝ^H" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#111111;strokeWidth=1.5;endArrow=classic;endFill=1;fontSize=10;" edge="1" source="box_bwd" target="swim_hirota" parent="1">
+      <mxGeometry relative="1" as="geometry" />
+    </mxCell>
+
+    <mxCell id="box_classifier" value="&lt;b&gt;5. Sentiment Classifier Head&lt;/b&gt;&lt;br&gt;Linear(H_fusion, 3)&lt;br&gt;&lt;b&gt;Output Logits [B, 3]:&lt;/b&gt; Negative (0) | Neutral (1) | Positive (2)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#000000;strokeColor=#000000;strokeWidth=1.5;fontColor=#FFFFFF;align=center;fontSize=11.5;html=1;" vertex="1" parent="1">
+      <mxGeometry x="360" y="640" width="430" height="70" as="geometry" />
+    </mxCell>
+
+    <mxCell id="edge_hirota_cls" value="Fused State [B, H]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#111111;strokeWidth=1.5;endArrow=classic;endFill=1;fontSize=10;" edge="1" source="swim_hirota" target="box_classifier" parent="1">
+      <mxGeometry relative="1" as="geometry" />
+    </mxCell>
+
+  </root>
+</mxGraphModel>

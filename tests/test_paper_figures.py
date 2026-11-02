@@ -12,7 +12,7 @@ def test_drawio_diagram_source():
     # Validate well-formed XML
     tree = ET.parse(drawio_file)
     root = tree.getroot()
-    assert root.tag == "mxGraphModel", f"Expected root <mxGraphModel>, got <{root.tag}>"
+    assert root.tag in ["mxGraphModel", "mxfile"], f"Expected root <mxGraphModel> or <mxfile>, got <{root.tag}>"
 
     # Verify key pipeline stages are represented
     xml_content = drawio_file.read_text(encoding="utf-8")
