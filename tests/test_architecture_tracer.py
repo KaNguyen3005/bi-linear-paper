@@ -35,3 +35,51 @@ def test_traced_tensor_provenance_propagation():
     assert isinstance(combined, TracedTensor)
     assert "layer_a" in combined.tensor_nodes
     assert "layer_b" in combined.tensor_nodes
+
+
+from src.models.architecture_tracer import ArchitectureGraph
+
+def test_architecture_graph_exporters():
+    graph = ArchitectureGraph()
+    node_a = ArchitectureNode(
+        node_id="embed",
+        name="embedding",
+        module_type="Embedding",
+        depth=1,
+        input_shapes=[(8, 32)],
+        output_shapes=[(8, 32, 128)],
+        num_parameters=640000,
+        trainable_parameters=640000,
+    )
+    node_b = ArchitectureNode(
+        node_id="fc",
+        name="classifier",
+        module_type="Linear",
+        depth=1,
+        input_shapes=[(8, 128)],
+        output_shapes=[(8, 3)],
+        num_parameters=387,
+        trainable_parameters=387,
+    )
+    graph.add_node(node_a)
+    graph.add_node(node_b)
+    graph.add_edge("embed", "fc")
+
+    # JSON export
+    data = graph.to_dict()
+    assert len(data["nodes"]) == 2
+    assert data["edges"] == [("embed", "fc")]
+    assert data["total_parameters"] == 640387
+
+    # Table export
+    table = graph.to_table()
+    assert "Embedding" in table
+    assert "classifier" in table
+    assert "640,000" in table
+
+    # Mermaid export
+    mermaid = graph.to_mermaid()
+    assert "flowchart TD" in mermaid
+    assert "embed" in mermaid
+    assert "fc" in mermaid
+    assert "-->" in mermaid
