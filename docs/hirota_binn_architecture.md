@@ -47,3 +47,46 @@ Params size (MB): 2.10
 Estimated Total Size (MB): 2.74
 ===================================================================================================================
 ```
+
+## 3. LaTeX TikZ Architecture Diagrams (Style 1: Keras Table Layout)
+
+All architecture diagrams are implemented in publication-grade LaTeX TikZ with solid black header bars and split `Input shape` / `Output shape` table rows.
+
+### Files
+- **Proposed Architecture Source:** [`paper/figures/src/hirota_binn_architecture.tex`](file:///e:/2027/NCKH/Bi-Linear%20Paper/paper/figures/src/hirota_binn_architecture.tex)
+- **Proposed Architecture Vector PDF:** [`paper/figures/exports/hirota_binn_architecture.pdf`](file:///e:/2027/NCKH/Bi-Linear%20Paper/paper/figures/exports/hirota_binn_architecture.pdf)
+- **Lecturer 1D-CNN Reference Source:** [`paper/figures/src/lecturer_cnn_architecture.tex`](file:///e:/2027/NCKH/Bi-Linear%20Paper/paper/figures/src/lecturer_cnn_architecture.tex)
+- **Lecturer 1D-CNN Vector PDF:** [`paper/figures/exports/lecturer_cnn_architecture.pdf`](file:///e:/2027/NCKH/Bi-Linear%20Paper/paper/figures/exports/lecturer_cnn_architecture.pdf)
+
+### Recompiling Standalone Diagrams
+```bash
+pdflatex -interaction=nonstopmode -output-directory=paper/figures/exports paper/figures/src/hirota_binn_architecture.tex
+pdflatex -interaction=nonstopmode -output-directory=paper/figures/exports paper/figures/src/lecturer_cnn_architecture.tex
+```
+
+### Embedding into a LaTeX Manuscript
+In your main LaTeX document:
+```latex
+\usepackage{graphicx}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.95\linewidth]{paper/figures/exports/hirota_binn_architecture.pdf}
+  \caption{Proposed Sequential Hirota Bilinear Neural Network (Hirota-BiNN) architecture for student feedback sentiment classification.}
+  \label{fig:hirota_binn_arch}
+\end{figure}
+```
+Alternatively, using direct `\input` with the `standalone` package:
+```latex
+\usepackage{standalone}
+\usepackage[table]{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{positioning, arrows.meta, calc}
+
+\begin{figure}[htbp]
+  \centering
+  \input{paper/figures/src/hirota_binn_architecture.tex}
+  \caption{Proposed Sequential Hirota Bilinear Neural Network (Hirota-BiNN) architecture.}
+  \label{fig:hirota_binn_arch}
+\end{figure}
+```
