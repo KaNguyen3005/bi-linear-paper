@@ -126,3 +126,119 @@ class ArchitectureGraph:
         table_str = self.to_table()
         edge_str = "\n".join(f"  {src} --> {dst}" for src, dst in self.edges)
         return f"{table_str}\n\nComputational Dataflow Graph:\n{edge_str}"
+
+
+class ArchitectureTracer:
+    def __init__(self, depth: int = 1):
+        self.max_depth = depth
+        self.graph = ArchitectureGraph()
+        self.module_stack: List[Tuple[str, nn.Module]] = []
+        self._orig_call = nn.Module.__call__
+
+    def _get_shapes(self, obj: Any) -> List[Tuple[int, ...]]:
+        shapes: List[Tuple[int, ...]] = []
+        if isinstance(obj, torch.Tensor):
+            shapes.append(tuple(obj.shape))
+        elif isinstance(obj, Mapping):
+            for v in obj.values():
+                shapes.extend(self._get_shapes(v))
+        elif isinstance(obj, Iterable) and not isinstance(obj, (str, torch.Tensor)):
+            for x in obj:
+                shapes.extend(self._get_shapes(x))
+        return shapes
+
+    def _collect_producers(self, obj: Any) -> Set[str]:
+        prods: Set[str] = set()
+        if isinstance(obj, TracedTensor):
+            prods.update(getattr(obj, "tensor_nodes", []))
+        elif isinstance(obj, Mapping):
+            for v in obj.values():
+                prods.update(self._collect_producers(v))
+        elif isinstance(obj, Iterable) and not isinstance(obj, (str, torch.Tensor)):
+            for item in obj:
+                prods.update(self._collect_producers(item))
+        return prods
+
+    def _tag_producers(self, obj: Any, node_id: str) -> Any:
+        if isinstance(obj, torch.Tensor):
+            sub = obj.as_subclass(TracedTensor)
+            sub.tensor_nodes = [node_id]
+            return sub
+        elif isinstance(obj, tuple):
+            if hasattr(obj, "_fields"):
+                return type(obj)(*(self._tag_producers(x, node_id) for x in obj))
+            return tuple(self._tag_producers(x, node_id) for x in obj)
+        elif isinstance(obj, list):
+            return [self._tag_producers(x, node_id) for x in obj]
+        return obj
+
+    def trace(self, model: nn.Module, *args: Any, **kwargs: Any) -> ArchitectureGraph:
+        tracer = self
+        module_names: Dict[nn.Module, str] = {}
+        for name, mod in model.named_modules():
+            module_names[mod] = name if name else model.__class__.__name__
+
+        def custom_call(mod: nn.Module, *m_args: Any, **m_kwargs: Any) -> Any:
+            depth = len(tracer.module_stack)
+            mod_name = module_names.get(mod, mod.__class__.__name__)
+            is_root = (mod is model)
+
+            if not is_root and depth <= tracer.max_depth:
+                node_id = mod_name
+                prods = tracer._collect_producers((m_args, m_kwargs))
+                for p in prods:
+                    if p != node_id and p != "input":
+                        tracer.graph.add_edge(p, node_id)
+
+                tracer.module_stack.append((node_id, mod))
+                try:
+                    out = tracer._orig_call(mod, *m_args, **m_kwargs)
+                finally:
+                    tracer.module_stack.pop()
+
+                in_shapes = tracer._get_shapes((m_args, m_kwargs))
+                out_shapes = tracer._get_shapes(out)
+                total_params = sum(p.numel() for p in mod.parameters())
+                trainable_params = sum(p.numel() for p in mod.parameters() if p.requires_grad)
+
+                node = ArchitectureNode(
+                    node_id=node_id,
+                    name=mod_name,
+                    module_type=mod.__class__.__name__,
+                    depth=depth,
+                    input_shapes=in_shapes,
+                    output_shapes=out_shapes,
+                    num_parameters=total_params,
+                    trainable_parameters=trainable_params,
+                )
+                tracer.graph.add_node(node)
+                return tracer._tag_producers(out, node_id)
+            else:
+                tracer.module_stack.append(("internal", mod))
+                try:
+                    return tracer._orig_call(mod, *m_args, **m_kwargs)
+                finally:
+                    tracer.module_stack.pop()
+
+        nn.Module.__call__ = custom_call
+        try:
+            traced_args = [self._tag_producers(a, "input") for a in args]
+            traced_kwargs = {k: self._tag_producers(v, "input") for k, v in kwargs.items()}
+            was_training = model.training
+            model.eval()
+            with torch.no_grad():
+                _ = model(*traced_args, **traced_kwargs)
+            model.train(was_training)
+        finally:
+            nn.Module.__call__ = self._orig_call
+
+        return self.graph
+
+def trace_model(
+    model: nn.Module,
+    *args: Any,
+    depth: int = 1,
+    **kwargs: Any,
+) -> ArchitectureGraph:
+    tracer = ArchitectureTracer(depth=depth)
+    return tracer.trace(model, *args, **kwargs)

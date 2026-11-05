@@ -83,3 +83,29 @@ def test_architecture_graph_exporters():
     assert "embed" in mermaid
     assert "fc" in mermaid
     assert "-->" in mermaid
+
+
+import torch.nn as nn
+from src.models.architecture_tracer import trace_model
+
+class SimpleToyModel(nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.fc1 = nn.Linear(10, 20)
+        self.relu = nn.ReLU()
+        self.fc2 = nn.Linear(20, 5)
+
+    def forward(self, x):
+        return self.fc2(self.relu(self.fc1(x)))
+
+def test_trace_model_simple():
+    model = SimpleToyModel()
+    dummy_input = torch.randn(4, 10)
+    graph = trace_model(model, dummy_input, depth=1)
+
+    assert "fc1" in graph.nodes
+    assert "fc2" in graph.nodes
+    assert ("fc1", "relu") in graph.edges or ("fc1", "fc2") in graph.edges
+    assert graph.nodes["fc1"].input_shapes == [(4, 10)]
+    assert graph.nodes["fc1"].output_shapes == [(4, 20)]
+    assert graph.nodes["fc2"].output_shapes == [(4, 5)]
