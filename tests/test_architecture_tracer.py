@@ -125,3 +125,75 @@ def test_cli_inspect_architecture():
     assert res.returncode == 0
     assert "HirotaBilinearFusion" in res.stdout
     assert "Total Parameters:" in res.stdout
+
+
+from src.models import (
+    HirotaBiNN,
+    SimpleRNNClassifier,
+    LSTMClassifier,
+    TransformerClassifier,
+)
+
+def test_trace_hirota_binn_topology():
+    model = HirotaBiNN(vocab_size=5000, embed_dim=128, hidden_dim=128, num_classes=3)
+    x = torch.randint(1, 5000, (8, 24))
+    lengths = torch.full((8,), 24)
+
+    graph = trace_model(model, x, lengths, depth=1)
+
+    # Required nodes
+    assert "embedding" in graph.nodes
+    assert "embedding_dropout" in graph.nodes
+    assert "rnn" in graph.nodes
+    assert "hirota_fusion" in graph.nodes
+    assert "classifier" in graph.nodes
+
+    # Required edges
+    assert ("embedding", "embedding_dropout") in graph.edges
+    assert ("embedding_dropout", "rnn") in graph.edges
+    assert ("rnn", "hirota_fusion") in graph.edges
+    assert ("hirota_fusion", "classifier") in graph.edges
+
+    # Output shapes
+    assert graph.nodes["classifier"].output_shapes == [(8, 3)]
+
+def test_trace_hirota_binn_nested_depth():
+    model = HirotaBiNN(vocab_size=5000, embed_dim=128, hidden_dim=128, num_classes=3)
+    x = torch.randint(1, 5000, (8, 24))
+    lengths = torch.full((8,), 24)
+
+    graph = trace_model(model, x, lengths, depth=2)
+    # Inside hirota_fusion (depth=2), submodules should be visible
+    node_types = [n.module_type for n in graph.nodes.values()]
+    assert "LayerNorm" in node_types
+    assert "GELU" in node_types
+
+def test_trace_lstm_and_rnn_classifiers():
+    for cls, recurrent_layer in [(LSTMClassifier, "lstm"), (SimpleRNNClassifier, "rnn")]:
+        model = cls(vocab_size=1000, embed_dim=64, hidden_dim=64, num_classes=3)
+        x = torch.randint(1, 1000, (4, 16))
+        lengths = torch.full((4,), 16)
+        graph = trace_model(model, x, lengths, depth=1)
+
+        assert "embedding" in graph.nodes
+        assert recurrent_layer in graph.nodes
+        assert "classifier" in graph.nodes
+        assert ("embedding", "embedding_dropout") in graph.edges or ("embedding", recurrent_layer) in graph.edges
+        assert (recurrent_layer, "dropout") in graph.edges or (recurrent_layer, "classifier") in graph.edges
+
+def test_trace_transformer_classifier():
+    model = TransformerClassifier(
+        vocab_size=1000, embed_dim=64, num_heads=4, dim_feedforward=128, num_layers=2, num_classes=3
+    )
+    x = torch.randint(1, 1000, (4, 16))
+    lengths = torch.full((4,), 16)
+    graph = trace_model(model, x, lengths, depth=1)
+
+    assert "embedding" in graph.nodes
+    assert "pos_encoder" in graph.nodes
+    assert "transformer_encoder" in graph.nodes
+    assert "classifier" in graph.nodes
+    assert ("embedding", "pos_encoder") in graph.edges
+    assert ("pos_encoder", "transformer_encoder") in graph.edges
+    assert ("transformer_encoder", "dropout") in graph.edges
+    assert ("dropout", "classifier") in graph.edges
