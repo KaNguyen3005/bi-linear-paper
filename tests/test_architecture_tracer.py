@@ -197,3 +197,84 @@ def test_trace_transformer_classifier():
     assert ("pos_encoder", "transformer_encoder") in graph.edges
     assert ("transformer_encoder", "dropout") in graph.edges
     assert ("dropout", "classifier") in graph.edges
+
+
+def test_nested_depth_parameter_count_no_double_counting():
+    model = HirotaBiNN(vocab_size=5000, embed_dim=128, hidden_dim=128, num_classes=3)
+    x = torch.randint(1, 5000, (8, 24))
+    lengths = torch.full((8,), 24)
+
+    expected_total = sum(p.numel() for p in model.parameters())
+    graph_d1 = trace_model(model, x, lengths, depth=1)
+    graph_d2 = trace_model(model, x, lengths, depth=2)
+
+    assert graph_d1.total_parameters == expected_total
+    assert graph_d2.total_parameters == expected_total
+
+def test_mermaid_export_sanitizes_nested_ids():
+    model = HirotaBiNN(vocab_size=5000, embed_dim=128, hidden_dim=128, num_classes=3)
+    x = torch.randint(1, 5000, (8, 24))
+    lengths = torch.full((8,), 24)
+
+    graph_d2 = trace_model(model, x, lengths, depth=2)
+    mermaid = graph_d2.to_mermaid()
+
+    # In Mermaid, unquoted node IDs must not have '.'
+    for line in mermaid.splitlines():
+        line = line.strip()
+        if "-->" in line:
+            src, dst = [part.strip() for part in line.split("-->")]
+            assert "." not in src, f"Mermaid edge source contains dot: {src}"
+            assert "." not in dst, f"Mermaid edge destination contains dot: {dst}"
+        elif line.startswith("flowchart"):
+            continue
+        elif "[" in line and "]" in line:
+            node_id_part = line.split("[")[0].strip()
+            assert "." not in node_id_part, f"Mermaid node ID contains dot: {node_id_part}"
+
+def test_tracer_context_manager_protocol():
+    from src.models.architecture_tracer import ArchitectureTracer
+    model = HirotaBiNN(vocab_size=1000, embed_dim=64, hidden_dim=64, num_classes=3)
+    x = torch.randint(1, 1000, (4, 16))
+    lengths = torch.full((4,), 16)
+
+    orig_call = nn.Module.__call__
+    with ArchitectureTracer(depth=1) as tracer:
+        assert nn.Module.__call__ != orig_call
+        graph = tracer.trace(model, x, lengths)
+        assert len(graph.nodes) > 0
+    assert nn.Module.__call__ == orig_call
+
+def test_multi_branch_fusion_edges():
+    class TwoBranchFusionToy(nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.branch_a = nn.Linear(10, 20)
+            self.branch_b = nn.Linear(10, 20)
+            self.fusion = nn.Linear(40, 5)
+
+        def forward(self, x):
+            a = self.branch_a(x)
+            b = self.branch_b(x)
+            return self.fusion(torch.cat([a, b], dim=-1))
+
+    toy = TwoBranchFusionToy()
+    dummy = torch.randn(4, 10)
+    graph = trace_model(toy, dummy, depth=1)
+
+    assert "branch_a" in graph.nodes
+    assert "branch_b" in graph.nodes
+    assert "fusion" in graph.nodes
+    assert ("branch_a", "fusion") in graph.edges
+    assert ("branch_b", "fusion") in graph.edges
+
+def test_packed_sequence_shape_clean():
+    model = LSTMClassifier(vocab_size=1000, embed_dim=64, hidden_dim=64, num_classes=3)
+    x = torch.randint(1, 1000, (4, 16))
+    lengths = torch.full((4,), 16)
+    graph = trace_model(model, x, lengths, depth=1)
+
+    # The LSTM node should only show tensor data shapes, not aux (batch_sizes, sorted_indices, etc.)
+    lstm_node = graph.nodes["lstm"]
+    # All input shapes must be at least 2D tensors (e.g. [64, 64]) without 1D batch size arrays
+    assert all(len(s) >= 2 for s in lstm_node.input_shapes), f"Unexpected 1D aux shapes in {lstm_node.input_shapes}"

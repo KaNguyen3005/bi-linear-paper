@@ -1,10 +1,13 @@
 # src/models/architecture_tracer.py
 from __future__ import annotations
+import threading
 from dataclasses import dataclass, field, asdict
 from typing import Any, Dict, List, Set, Tuple, Optional
 from collections.abc import Iterable, Mapping
 import torch
 import torch.nn as nn
+
+_TRACER_LOCK = threading.Lock()
 
 @dataclass
 class ArchitectureNode:
@@ -65,6 +68,8 @@ class TracedTensor(torch.Tensor):
 class ArchitectureGraph:
     nodes: Dict[str, ArchitectureNode] = field(default_factory=dict)
     edges: List[Tuple[str, str]] = field(default_factory=list)
+    _total_parameters: Optional[int] = None
+    _trainable_parameters: Optional[int] = None
 
     def add_node(self, node: ArchitectureNode) -> None:
         self.nodes[node.node_id] = node
@@ -76,11 +81,24 @@ class ArchitectureGraph:
 
     @property
     def total_parameters(self) -> int:
-        return sum(n.num_parameters for n in self.nodes.values())
+        if self._total_parameters is not None:
+            return self._total_parameters
+        # Deduplicate composite modules by summing across leaf nodes
+        leaf_nodes = [
+            node for node in self.nodes.values()
+            if not any(other_id.startswith(node.node_id + ".") for other_id in self.nodes if other_id != node.node_id)
+        ]
+        return sum(n.num_parameters for n in leaf_nodes)
 
     @property
     def trainable_parameters(self) -> int:
-        return sum(n.trainable_parameters for n in self.nodes.values())
+        if self._trainable_parameters is not None:
+            return self._trainable_parameters
+        leaf_nodes = [
+            node for node in self.nodes.values()
+            if not any(other_id.startswith(node.node_id + ".") for other_id in self.nodes if other_id != node.node_id)
+        ]
+        return sum(n.trainable_parameters for n in leaf_nodes)
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -112,14 +130,18 @@ class ArchitectureGraph:
         return "\n".join(lines)
 
     def to_mermaid(self, direction: str = "TD") -> str:
+        def _sanitize_id(nid: str) -> str:
+            return nid.replace(".", "_")
+
         lines = [f"flowchart {direction}"]
         for node in self.nodes.values():
+            s_id = _sanitize_id(node.node_id)
             out_shape_str = ", ".join(str(list(s)) for s in node.output_shapes)
             label = f"\"{node.name}<br/><b>{node.module_type}</b><br/>{out_shape_str}\""
-            lines.append(f"    {node.node_id}[{label}]")
+            lines.append(f"    {s_id}[{label}]")
 
         for src, dst in self.edges:
-            lines.append(f"    {src} --> {dst}")
+            lines.append(f"    {_sanitize_id(src)} --> {_sanitize_id(dst)}")
         return "\n".join(lines)
 
     def summary(self) -> str:
@@ -134,10 +156,28 @@ class ArchitectureTracer:
         self.graph = ArchitectureGraph()
         self.module_stack: List[Tuple[str, nn.Module]] = []
         self._orig_call = nn.Module.__call__
+        self._active_context = False
+        self._current_model: Optional[nn.Module] = None
+        self._module_names: Dict[nn.Module, str] = {}
+
+    def __enter__(self) -> ArchitectureTracer:
+        _TRACER_LOCK.acquire()
+        self._active_context = True
+        nn.Module.__call__ = self._create_custom_call()
+        return self
+
+    def __exit__(self, exc_type: Any, exc_val: Any, exc_tb: Any) -> None:
+        try:
+            nn.Module.__call__ = self._orig_call
+            self._active_context = False
+        finally:
+            _TRACER_LOCK.release()
 
     def _get_shapes(self, obj: Any) -> List[Tuple[int, ...]]:
         shapes: List[Tuple[int, ...]] = []
-        if isinstance(obj, torch.Tensor):
+        if isinstance(obj, torch.nn.utils.rnn.PackedSequence):
+            shapes.append(tuple(obj.data.shape))
+        elif isinstance(obj, torch.Tensor):
             shapes.append(tuple(obj.shape))
         elif isinstance(obj, Mapping):
             for v in obj.values():
@@ -159,29 +199,27 @@ class ArchitectureTracer:
                 prods.update(self._collect_producers(item))
         return prods
 
-    def _tag_producers(self, obj: Any, node_id: str) -> Any:
+    def _tag_producers(self, obj: Any, node_id: str, retain_existing: bool = False) -> Any:
         if isinstance(obj, torch.Tensor):
             sub = obj.as_subclass(TracedTensor)
-            sub.tensor_nodes = [node_id]
+            existing = getattr(sub, "tensor_nodes", []) if retain_existing else []
+            sub.tensor_nodes = list(set(existing) | {node_id})
             return sub
         elif isinstance(obj, tuple):
             if hasattr(obj, "_fields"):
-                return type(obj)(*(self._tag_producers(x, node_id) for x in obj))
-            return tuple(self._tag_producers(x, node_id) for x in obj)
+                return type(obj)(*(self._tag_producers(x, node_id, retain_existing) for x in obj))
+            return tuple(self._tag_producers(x, node_id, retain_existing) for x in obj)
         elif isinstance(obj, list):
-            return [self._tag_producers(x, node_id) for x in obj]
+            return [self._tag_producers(x, node_id, retain_existing) for x in obj]
         return obj
 
-    def trace(self, model: nn.Module, *args: Any, **kwargs: Any) -> ArchitectureGraph:
+    def _create_custom_call(self):
         tracer = self
-        module_names: Dict[nn.Module, str] = {}
-        for name, mod in model.named_modules():
-            module_names[mod] = name if name else model.__class__.__name__
 
         def custom_call(mod: nn.Module, *m_args: Any, **m_kwargs: Any) -> Any:
             depth = len(tracer.module_stack)
-            mod_name = module_names.get(mod, mod.__class__.__name__)
-            is_root = (mod is model)
+            mod_name = tracer._module_names.get(mod, mod.__class__.__name__)
+            is_root = (mod is tracer._current_model)
 
             if not is_root and depth <= tracer.max_depth:
                 node_id = mod_name
@@ -212,7 +250,9 @@ class ArchitectureTracer:
                     trainable_parameters=trainable_params,
                 )
                 tracer.graph.add_node(node)
-                return tracer._tag_producers(out, node_id)
+                # When returning, include both the child node tags and the parent node tag
+                # so downstream nodes can connect to either or both
+                return tracer._tag_producers(out, node_id, retain_existing=True)
             else:
                 tracer.module_stack.append(("internal", mod))
                 try:
@@ -220,19 +260,28 @@ class ArchitectureTracer:
                 finally:
                     tracer.module_stack.pop()
 
-        nn.Module.__call__ = custom_call
-        try:
-            traced_args = [self._tag_producers(a, "input") for a in args]
-            traced_kwargs = {k: self._tag_producers(v, "input") for k, v in kwargs.items()}
-            was_training = model.training
-            model.eval()
-            with torch.no_grad():
-                _ = model(*traced_args, **traced_kwargs)
-            model.train(was_training)
-        finally:
-            nn.Module.__call__ = self._orig_call
+        return custom_call
 
+    def _run_trace(self, model: nn.Module, *args: Any, **kwargs: Any) -> ArchitectureGraph:
+        self._current_model = model
+        self._module_names = {mod: name if name else model.__class__.__name__ for name, mod in model.named_modules()}
+        self.graph._total_parameters = sum(p.numel() for p in model.parameters())
+        self.graph._trainable_parameters = sum(p.numel() for p in model.parameters() if p.requires_grad)
+
+        traced_args = [self._tag_producers(a, "input") for a in args]
+        traced_kwargs = {k: self._tag_producers(v, "input") for k, v in kwargs.items()}
+        was_training = model.training
+        model.eval()
+        with torch.no_grad():
+            _ = model(*traced_args, **traced_kwargs)
+        model.train(was_training)
         return self.graph
+
+    def trace(self, model: nn.Module, *args: Any, **kwargs: Any) -> ArchitectureGraph:
+        if self._active_context:
+            return self._run_trace(model, *args, **kwargs)
+        with self:
+            return self._run_trace(model, *args, **kwargs)
 
 def trace_model(
     model: nn.Module,

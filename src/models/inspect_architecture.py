@@ -1,5 +1,6 @@
 # src/models/inspect_architecture.py
 import sys
+import json
 import argparse
 from pathlib import Path
 from typing import Tuple
@@ -57,26 +58,36 @@ def main():
     args = parser.parse_args()
     models = ["hirota_binn", "lstm", "transformer", "rnn"] if args.model == "all" else [args.model]
 
-    all_outputs = []
-    for m in models:
-        model, dummy_x, dummy_lengths = get_model_and_inputs(m)
-        graph = trace_model(model, dummy_x, dummy_lengths, depth=args.depth)
-
-        if args.format == "table":
-            header = f"\n=== Model Architecture: {model.__class__.__name__} (Depth={args.depth}) ===\n"
-            content = header + graph.to_table()
-        elif args.format == "mermaid":
-            header = f"\n### Mermaid Flowchart: {model.__class__.__name__}\n```mermaid\n"
-            content = header + graph.to_mermaid() + "\n```"
-        elif args.format == "json":
-            import json
-            content = json.dumps(graph.to_dict(), indent=2)
+    if args.format == "json":
+        if args.model == "all":
+            all_dict = {}
+            for m in models:
+                model, dummy_x, dummy_lengths = get_model_and_inputs(m)
+                graph = trace_model(model, dummy_x, dummy_lengths, depth=args.depth)
+                all_dict[m] = graph.to_dict()
+            final_text = json.dumps(all_dict, indent=2)
         else:
-            content = f"\n=== {model.__class__.__name__} ===\n" + graph.summary()
+            model, dummy_x, dummy_lengths = get_model_and_inputs(models[0])
+            graph = trace_model(model, dummy_x, dummy_lengths, depth=args.depth)
+            final_text = json.dumps(graph.to_dict(), indent=2)
+    else:
+        all_outputs = []
+        for m in models:
+            model, dummy_x, dummy_lengths = get_model_and_inputs(m)
+            graph = trace_model(model, dummy_x, dummy_lengths, depth=args.depth)
 
-        all_outputs.append(content)
+            if args.format == "table":
+                header = f"\n=== Model Architecture: {model.__class__.__name__} (Depth={args.depth}) ===\n"
+                content = header + graph.to_table()
+            elif args.format == "mermaid":
+                header = f"\n### Mermaid Flowchart: {model.__class__.__name__}\n```mermaid\n"
+                content = header + graph.to_mermaid() + "\n```"
+            else:
+                content = f"\n=== {model.__class__.__name__} ===\n" + graph.summary()
 
-    final_text = "\n\n".join(all_outputs)
+            all_outputs.append(content)
+        final_text = "\n\n".join(all_outputs)
+
     if args.output:
         out_path = Path(args.output)
         out_path.parent.mkdir(parents=True, exist_ok=True)
