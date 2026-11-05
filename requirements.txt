@@ -7,3 +7,4 @@ tqdm>=4.66.0
 pytest>=8.0.0
 torchview>=0.2.7
 graphviz>=0.21.0
+onnx>=1.15.0
