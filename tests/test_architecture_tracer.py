@@ -109,3 +109,19 @@ def test_trace_model_simple():
     assert graph.nodes["fc1"].input_shapes == [(4, 10)]
     assert graph.nodes["fc1"].output_shapes == [(4, 20)]
     assert graph.nodes["fc2"].output_shapes == [(4, 5)]
+
+
+import subprocess
+import sys
+
+def test_cli_inspect_architecture():
+    cmd = [
+        sys.executable,
+        "src/models/inspect_architecture.py",
+        "--model", "hirota_binn",
+        "--format", "table"
+    ]
+    res = subprocess.run(cmd, capture_output=True, text=True)
+    assert res.returncode == 0
+    assert "HirotaBilinearFusion" in res.stdout
+    assert "Total Parameters:" in res.stdout
