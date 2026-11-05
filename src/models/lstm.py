@@ -19,6 +19,7 @@ class LSTMClassifier(nn.Module):
         pad_idx: int = 0
     ):
         super().__init__()
+        self.pad_idx = pad_idx
         self.embedding = nn.Embedding(vocab_size, embed_dim, padding_idx=pad_idx)
         self.embedding_dropout = nn.Dropout(dropout)
 
@@ -43,7 +44,7 @@ class LSTMClassifier(nn.Module):
         embedded = self.embedding_dropout(self.embedding(input_ids))
 
         if lengths is not None:
-            lengths_cpu = lengths.to(torch.device("cpu"), dtype=torch.int64)
+            lengths_cpu = lengths.to(torch.device("cpu"), dtype=torch.int64).clamp(min=1)
             packed_embedded = nn.utils.rnn.pack_padded_sequence(
                 embedded, lengths_cpu, batch_first=True, enforce_sorted=False
             )

@@ -1,4 +1,5 @@
 import torch
+import torch.nn as nn
 import pytest
 from src.data.dataset import collate_batch
 from src.models import (
@@ -36,3 +37,33 @@ def test_all_models_on_synthetic_dataloader_batch():
         logits = model(input_ids, lengths)
         assert logits.shape == (3, 3)
         assert not torch.isnan(logits).any()
+
+def test_transformer_has_final_layernorm():
+    model = TransformerClassifier(vocab_size=50, embed_dim=32, num_heads=4, dim_feedforward=64, num_classes=3)
+    assert model.transformer_encoder.norm is not None
+    assert isinstance(model.transformer_encoder.norm, nn.LayerNorm)
+
+def test_models_boundary_sequence_lengths():
+    vocab_size = 50
+    pad_idx = 0
+    # Batch containing:
+    # Row 0: single token followed by padding
+    # Row 1: single token unpadded
+    # Row 2: all padding tokens (length 0)
+    input_ids = torch.tensor([
+        [15, pad_idx, pad_idx, pad_idx],
+        [22, pad_idx, pad_idx, pad_idx],
+        [pad_idx, pad_idx, pad_idx, pad_idx],
+    ], dtype=torch.long)
+    lengths = torch.tensor([1, 1, 0], dtype=torch.long)
+
+    models = [
+        SimpleRNNClassifier(vocab_size=vocab_size, embed_dim=32, hidden_dim=32, num_classes=3, pad_idx=pad_idx),
+        LSTMClassifier(vocab_size=vocab_size, embed_dim=32, hidden_dim=32, num_classes=3, pad_idx=pad_idx),
+        TransformerClassifier(vocab_size=vocab_size, embed_dim=32, num_heads=4, dim_feedforward=64, num_classes=3, pad_idx=pad_idx),
+    ]
+
+    for model in models:
+        logits = model(input_ids, lengths)
+        assert logits.shape == (3, 3)
+        assert not torch.isnan(logits).any(), f"NaN detected in {model.__class__.__name__}"

@@ -28,6 +28,10 @@ class SinusoidalPositionalEncoding(nn.Module):
         returns: [B, L, D]
         """
         seq_len = x.size(1)
+        if seq_len > self.pe.size(1):
+            raise ValueError(
+                f"Sequence length ({seq_len}) exceeds maximum positional encoding length ({self.pe.size(1)})"
+            )
         x = x + self.pe[:, :seq_len, :]
         return self.dropout(x)
 
@@ -35,7 +39,7 @@ class TransformerClassifier(nn.Module):
     """
     Multi-Head Transformer sequence classifier for sentiment analysis.
     Pipeline:
-      Embedding -> Scale by sqrt(D) -> Sinusoidal PE -> TransformerEncoder (Pre-LN)
+      Embedding -> Scale by sqrt(D) -> Sinusoidal PE -> TransformerEncoder (Pre-LN with final LayerNorm)
       -> Masked Mean-Pooling -> Dropout -> Linear Classifier
     """
     def __init__(
@@ -66,7 +70,11 @@ class TransformerClassifier(nn.Module):
             batch_first=True,
             norm_first=True
         )
-        self.transformer_encoder = nn.TransformerEncoder(encoder_layer, num_layers=num_layers)
+        self.transformer_encoder = nn.TransformerEncoder(
+            encoder_layer,
+            num_layers=num_layers,
+            norm=nn.LayerNorm(embed_dim)
+        )
 
         self.dropout = nn.Dropout(dropout)
         self.classifier = nn.Linear(embed_dim, num_classes)
@@ -79,6 +87,11 @@ class TransformerClassifier(nn.Module):
         """
         # Create key padding mask: True where input_ids == pad_idx
         src_key_padding_mask = (input_ids == self.pad_idx)
+
+        # Guard: if an entire row is padding tokens, unmask first position to prevent attention softmax NaN
+        all_pad = src_key_padding_mask.all(dim=-1, keepdim=True)
+        if all_pad.any():
+            src_key_padding_mask = src_key_padding_mask & ~all_pad
 
         # Scale embeddings by sqrt(embed_dim) and add positional encodings
         embedded = self.embedding(input_ids) * math.sqrt(self.embed_dim)
@@ -97,7 +110,7 @@ class TransformerClassifier(nn.Module):
             pooled = (out * mask_float).sum(dim=1) / denom
         else:
             # Fallback using pad_mask
-            valid_mask = (~src_key_padding_mask).unsqueeze(-1).float()
+            valid_mask = (~(input_ids == self.pad_idx)).unsqueeze(-1).float()
             denom = valid_mask.sum(dim=1).clamp(min=1)
             pooled = (out * valid_mask).sum(dim=1) / denom
 
