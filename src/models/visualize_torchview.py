@@ -35,11 +35,12 @@ from src.models import (
 )
 
 
-def prune_graphviz_dot(dot_string: str) -> str:
+def prune_graphviz_dot(dot_string: str, dpi: int = 300) -> str:
     """
     Prunes low-level intermediate tensor operations (FunctionNodes with fillcolor=aliceblue)
     such as __getitem__, __eq__, unsqueeze, float, clamp, div, sum, mul.
-    Directly connects preceding ModuleNodes/TensorNodes to subsequent ModuleNodes/TensorNodes.
+    Directly connects preceding ModuleNodes/TensorNodes to subsequent ModuleNodes/TensorNodes
+    while preserving high DPI and cluster groupings.
     """
     node_pattern = re.compile(
         r'^\s*(\d+)\s+\[label=(<.*?>|".*?")\s+fillcolor=(\w+)\]',
@@ -78,12 +79,12 @@ def prune_graphviz_dot(dot_string: str) -> str:
                         visited.add(nxt)
                         queue.append(nxt)
 
-    # Reconstruct pure architecture DOT definition
+    # Reconstruct pure architecture DOT definition with high DPI
     lines = [
         "strict digraph model {",
-        '    graph [ordering=in rankdir=TB size="12.0,12.0"];',
-        '    node [align=left fontname="Sans" fontsize=10 height=0.2 margin=0 ranksep=0.1 shape=plaintext style=filled];',
-        '    edge [fontsize=10];',
+        f'    graph [ordering=in rankdir=TB dpi={dpi}];',
+        '    node [align=left fontname="Arial" fontsize=11 height=0.25 margin=0 ranksep=0.15 shape=plaintext style=filled];',
+        '    edge [fontsize=10 fontname="Arial"];',
     ]
     for nid, (label, color) in keep_nodes.items():
         lines.append(f"    {nid} [label={label} fillcolor={color}]")
@@ -146,15 +147,25 @@ def get_model_and_input(
 
 def generate_torchview_image(
     model_name: str = "hirota_binn",
-    depth: int = 1,
+    depth: int = 2,
     out_format: str = "png",
     output_dir: str = "docs/figures",
     batch_size: int = 8,
     seq_len: int = 32,
-    expand_nested: bool = False,
-    prune_ops: bool = True,
+    expand_nested: bool = True,
+    prune_ops: bool = False,
+    dpi: int = 300,
     save: bool = True,
 ):
+    """
+    Renders high-resolution, informative neural network architecture diagrams using TorchView.
+
+    - depth=2 reveals nested submodule architectures (e.g. differential & multiplicative
+      branches inside HirotaBilinearFusion, multi-layer encoder blocks in Transformer).
+    - expand_nested=True draws labeled cluster bounding boxes around nested submodules.
+    - dpi=300 outputs large, crisp, razor-sharp images suitable for publications.
+    - prune_ops=False displays operational dataflow (slicing, pooling, additions, multiplications).
+    """
     out_path = Path(output_dir)
     out_path.mkdir(parents=True, exist_ok=True)
 
@@ -166,7 +177,7 @@ def generate_torchview_image(
     model.eval()
 
     filename = f"{model_name.lower().replace('-', '_')}_architecture"
-    print(f"[*] Visualizing {model.__class__.__name__} with TorchView (depth={depth}, prune_ops={prune_ops}, format={out_format})...")
+    print(f"[*] Visualizing {model.__class__.__name__} (depth={depth}, expand_nested={expand_nested}, dpi={dpi}, format={out_format})...")
 
     # Draw computational graph via torchview
     model_graph = draw_graph(
@@ -175,43 +186,51 @@ def generate_torchview_image(
         dtypes=[torch.long],
         depth=depth,
         expand_nested=expand_nested,
+        show_shapes=True,
         hide_inner_tensors=True,
+        hide_module_functions=True,
         graph_name=model.__class__.__name__,
         roll=False,
     )
 
-    dot_source = model_graph.visual_graph.source
+    # Set high-resolution rendering and clean fonts
+    model_graph.visual_graph.graph_attr["dpi"] = str(dpi)
+    model_graph.visual_graph.node_attr["fontname"] = "Arial"
+    model_graph.visual_graph.edge_attr["fontname"] = "Arial"
+
     if prune_ops:
-        dot_source = prune_graphviz_dot(dot_source)
+        dot_source = prune_graphviz_dot(model_graph.visual_graph.source, dpi=dpi)
+        clean_graph = Source(dot_source)
+    else:
+        clean_graph = model_graph.visual_graph
 
     if save:
-        clean_graph = Source(dot_source)
         rendered_file = clean_graph.render(
             filename=filename,
             directory=str(out_path),
             format=out_format,
             cleanup=True,
         )
-        print(f"[+] Successfully saved image to: {rendered_file}")
+        print(f"[+] Successfully saved high-res diagram to: {rendered_file}")
         return clean_graph, Path(rendered_file)
 
     return model_graph, None
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Create Architecture Diagrams with TorchView")
+    parser = argparse.ArgumentParser(description="Create High-Resolution Architecture Diagrams with TorchView")
     parser.add_argument(
         "--model",
         type=str,
-        default="hirota_binn",
+        default="all",
         choices=["hirota_binn", "lstm", "transformer", "rnn", "all"],
-        help="Model architecture to draw (default: hirota_binn)",
+        help="Model architecture to draw (default: all)",
     )
     parser.add_argument(
         "--depth",
         type=int,
-        default=1,
-        help="Hierarchy depth to unroll sub-modules in the graph (default: 1)",
+        default=2,
+        help="Hierarchy depth to unroll sub-modules in the graph (default: 2)",
     )
     parser.add_argument(
         "--format",
@@ -227,6 +246,12 @@ def main():
         help="Directory to save the diagram (default: docs/figures)",
     )
     parser.add_argument(
+        "--dpi",
+        type=int,
+        default=300,
+        help="Image resolution DPI (default: 300 for crisp, large diagrams)",
+    )
+    parser.add_argument(
         "--batch-size",
         type=int,
         default=8,
@@ -239,14 +264,14 @@ def main():
         help="Sequence length (default: 32)",
     )
     parser.add_argument(
-        "--expand-nested",
+        "--no-expand-nested",
         action="store_true",
-        help="Expand nested submodules into grouped visual clusters",
+        help="Do not draw cluster boxes around nested submodules",
     )
     parser.add_argument(
-        "--keep-raw-ops",
+        "--prune-ops",
         action="store_true",
-        help="Keep low-level tensor operations instead of pruning to pure architecture",
+        help="Prune intermediate tensor operations, showing only module nodes",
     )
 
     args = parser.parse_args()
@@ -264,8 +289,9 @@ def main():
             output_dir=args.output_dir,
             batch_size=args.batch_size,
             seq_len=args.seq_len,
-            expand_nested=args.expand_nested,
-            prune_ops=not args.keep_raw_ops,
+            expand_nested=not args.no_expand_nested,
+            prune_ops=args.prune_ops,
+            dpi=args.dpi,
         )
 
 
