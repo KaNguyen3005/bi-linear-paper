@@ -21,10 +21,10 @@ results/checkpoints/
 *.pt
 
 # LaTeX Build Clutter
-paper/*.aux
-paper/*.log
-paper/*.out
-paper/*.bbl
-paper/*.blg
-paper/*.toc
-paper/*.synctex.gz
+*.aux
+*.log
+*.out
+*.bbl
+*.blg
+*.toc
+*.synctex.gz

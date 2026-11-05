@@ -3,8 +3,6 @@
 \usepackage{tikz}
 \usetikzlibrary{positioning, arrows.meta, calc}
 
-\definecolor{kerasheader}{RGB}{0, 0, 0}
-
 \begin{document}
 \begin{tikzpicture}[
   box/.style={draw=black, line width=1.2pt, inner sep=0pt, fill=white},
@@ -14,7 +12,7 @@
   % 1. Input Layer
   \node[box] (node_input) {
     \begin{tabular}{@{}c@{}}
-      \cellcolor{kerasheader}\textcolor{white}{\rule[-0.8ex]{0pt}{3ex}\textbf{\small input\_ids (InputLayer)}} \\
+      \cellcolor{black}\textcolor{white}{\rule[-0.8ex]{0pt}{3ex}\textbf{\small input\_ids (InputLayer)}} \\
       \hline
       \rule[-0.8ex]{0pt}{3ex}\footnotesize Output shape: \textbf{(None, 24)}
     \end{tabular}
@@ -22,8 +20,8 @@
 
   % 2. Embedding Layer
   \node[box, below=0.9cm of node_input] (node_embedding) {
-    \begin{tabular}{@{}p{3.6cm}|p{4.0cm}@{}}
-      \multicolumn{2}{@{}c@{}}{\cellcolor{kerasheader}\textcolor{white}{\rule[-0.8ex]{0pt}{3ex}\textbf{\small embedding (Embedding)}}} \\
+    \begin{tabular}{@{}p{3.8cm}|p{4.2cm}@{}}
+      \multicolumn{2}{@{}c@{}}{\cellcolor{black}\textcolor{white}{\rule[-0.8ex]{0pt}{3ex}\textbf{\small embedding (Embedding)}}} \\
       \hline
       \rule[-0.8ex]{0pt}{3ex}\centering\footnotesize Input shape: \textbf{(None, 24)} & \centering\footnotesize Output shape: \textbf{(None, 24, 128)} \tabularnewline
     \end{tabular}
@@ -31,8 +29,8 @@
 
   % 3. Bidirectional LSTM Layer
   \node[box, below=0.9cm of node_embedding] (node_bilstm) {
-    \begin{tabular}{@{}p{4.0cm}|p{4.2cm}@{}}
-      \multicolumn{2}{@{}c@{}}{\cellcolor{kerasheader}\textcolor{white}{\rule[-0.8ex]{0pt}{3ex}\textbf{\small bilstm (Bidirectional-LSTM)}}} \\
+    \begin{tabular}{@{}p{4.2cm}|p{4.2cm}@{}}
+      \multicolumn{2}{@{}c@{}}{\cellcolor{black}\textcolor{white}{\rule[-0.8ex]{0pt}{3ex}\textbf{\small bilstm (Bidirectional-LSTM)}}} \\
       \hline
       \rule[-0.8ex]{0pt}{3ex}\centering\footnotesize Input shape: \textbf{(None, 24, 128)} & \centering\footnotesize Output shape: \textbf{(None, 24, 256)} \tabularnewline
     \end{tabular}
@@ -41,8 +39,8 @@
   % 4. Parallel Masked Mean-Pooling Branches
   % Forward branch (Left)
   \node[box, below left=1.1cm and 0.2cm of node_bilstm.south] (node_fwd) {
-    \begin{tabular}{@{}p{3.8cm}|p{3.4cm}@{}}
-      \multicolumn{2}{@{}c@{}}{\cellcolor{kerasheader}\textcolor{white}{\rule[-0.8ex]{0pt}{3ex}\textbf{\small forward\_pooling (MaskedMeanPool)}}} \\
+    \begin{tabular}{@{}p{4.0cm}|p{3.8cm}@{}}
+      \multicolumn{2}{@{}c@{}}{\cellcolor{black}\textcolor{white}{\rule[-0.8ex]{0pt}{3ex}\textbf{\small forward\_pooling (MaskedMeanPool)}}} \\
       \hline
       \rule[-0.8ex]{0pt}{3ex}\centering\footnotesize Input shape: \textbf{(None, 24, 128)} & \centering\footnotesize Output shape: \textbf{(None, 128)} \tabularnewline
     \end{tabular}
@@ -50,17 +48,17 @@
 
   % Backward branch (Right)
   \node[box, below right=1.1cm and 0.2cm of node_bilstm.south] (node_bwd) {
-    \begin{tabular}{@{}p{3.8cm}|p{3.4cm}@{}}
-      \multicolumn{2}{@{}c@{}}{\cellcolor{kerasheader}\textcolor{white}{\rule[-0.8ex]{0pt}{3ex}\textbf{\small backward\_pooling (MaskedMeanPool)}}} \\
+    \begin{tabular}{@{}p{4.0cm}|p{3.8cm}@{}}
+      \multicolumn{2}{@{}c@{}}{\cellcolor{black}\textcolor{white}{\rule[-0.8ex]{0pt}{3ex}\textbf{\small backward\_pooling (MaskedMeanPool)}}} \\
       \hline
       \rule[-0.8ex]{0pt}{3ex}\centering\footnotesize Input shape: \textbf{(None, 24, 128)} & \centering\footnotesize Output shape: \textbf{(None, 128)} \tabularnewline
     \end{tabular}
   };
 
-  % 5. Hirota Bilinear Fusion Layer
+  % 5. Hirota Bilinear Fusion Layer (Centrally aligned with node_bilstm)
   \node[box, below=3.2cm of node_bilstm] (node_hirota) {
-    \begin{tabular}{@{}p{5.2cm}|p{3.6cm}@{}}
-      \multicolumn{2}{@{}c@{}}{\cellcolor{kerasheader}\textcolor{white}{\rule[-0.8ex]{0pt}{3ex}\textbf{\small hirota\_bilinear\_fusion (HirotaBilinearFusion)}}} \\
+    \begin{tabular}{@{}p{5.4cm}|p{3.8cm}@{}}
+      \multicolumn{2}{@{}c@{}}{\cellcolor{black}\textcolor{white}{\rule[-0.8ex]{0pt}{3ex}\textbf{\small hirota\_bilinear\_fusion (HirotaBilinearFusion)}}} \\
       \hline
       \rule[-0.8ex]{0pt}{3ex}\centering\footnotesize Input shape: \textbf{[(None, 128), (None, 128)]} & \centering\footnotesize Output shape: \textbf{(None, 128)} \tabularnewline
     \end{tabular}
@@ -68,8 +66,8 @@
 
   % 6. Classifier Head
   \node[box, below=0.9cm of node_hirota] (node_cls) {
-    \begin{tabular}{@{}p{3.6cm}|p{3.2cm}@{}}
-      \multicolumn{2}{@{}c@{}}{\cellcolor{kerasheader}\textcolor{white}{\rule[-0.8ex]{0pt}{3ex}\textbf{\small classifier (Dense)}}} \\
+    \begin{tabular}{@{}p{3.8cm}|p{3.8cm}@{}}
+      \multicolumn{2}{@{}c@{}}{\cellcolor{black}\textcolor{white}{\rule[-0.8ex]{0pt}{3ex}\textbf{\small classifier (Dense)}}} \\
       \hline
       \rule[-0.8ex]{0pt}{3ex}\centering\footnotesize Input shape: \textbf{(None, 128)} & \centering\footnotesize Output shape: \textbf{(None, 3)} \tabularnewline
     \end{tabular}
@@ -84,8 +82,8 @@
   \draw[arrow] (node_bilstm.south) -- ++(0,-0.4) -| (node_bwd.north);
 
   % Merging from pooling nodes into Hirota Bilinear Fusion
-  \draw[arrow] (node_fwd.south) |- ($(node_hirota.north)+(-2.2,0.4)$) -- ($(node_hirota.north)+(-2.2,0)$);
-  \draw[arrow] (node_bwd.south) |- ($(node_hirota.north)+(2.2,0.4)$) -- ($(node_hirota.north)+(2.2,0)$);
+  \draw[arrow] (node_fwd.south) |- ($(node_hirota.north)+(-2.4,0.4)$) -- ($(node_hirota.north)+(-2.4,0)$);
+  \draw[arrow] (node_bwd.south) |- ($(node_hirota.north)+(2.4,0.4)$) -- ($(node_hirota.north)+(2.4,0)$);
 
   % Fusion to classifier
   \draw[arrow] (node_hirota) -- (node_cls);
