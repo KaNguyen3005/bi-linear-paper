@@ -1,0 +1,87 @@
+<mxGraphModel dx="1200" dy="1000" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="950" pageHeight="950" math="0" shadow="0">
+  <root>
+    <mxCell id="0" />
+    <mxCell id="1" parent="0" />
+
+    <mxCell id="node_input" value="&lt;table style=&quot;width:100%; border-collapse:collapse; font-family:Arial,sans-serif;&quot;&gt;&lt;tr style=&quot;background-color:#000000; color:#ffffff;&quot;&gt;&lt;td style=&quot;padding:5px 8px; font-size:12px; font-weight:bold; text-align:center;&quot;&gt;input_layer (InputLayer)&lt;/td&gt;&lt;/tr&gt;&lt;tr style=&quot;background-color:#ffffff; color:#000000;&quot;&gt;&lt;td style=&quot;border:1.5px solid #000000; padding:6px 10px; font-size:11px; text-align:center;&quot;&gt;Output shape: &lt;b&gt;(None, 256, 1)&lt;/b&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;" style="text;html=1;whiteSpace=wrap;overflow=hidden;rounded=0;strokeColor=#000000;strokeWidth=1.5;fillColor=#ffffff;" vertex="1" parent="1">
+      <mxGeometry x="320" y="30" width="240" height="56" as="geometry" />
+    </mxCell>
+
+    <mxCell id="node_conv1d" value="&lt;table style=&quot;width:100%; border-collapse:collapse; font-family:Arial,sans-serif;&quot;&gt;&lt;tr style=&quot;background-color:#000000; color:#ffffff;&quot;&gt;&lt;td colspan=&quot;2&quot; style=&quot;padding:5px 8px; font-size:12px; font-weight:bold; text-align:center;&quot;&gt;conv1d (Conv1D)&lt;/td&gt;&lt;/tr&gt;&lt;tr style=&quot;background-color:#ffffff; color:#000000;&quot;&gt;&lt;td style=&quot;border:1.5px solid #000000; padding:6px 10px; font-size:11px; text-align:center; width:50%;&quot;&gt;Input shape: &lt;b&gt;(None, 256, 1)&lt;/b&gt;&lt;/td&gt;&lt;td style=&quot;border:1.5px solid #000000; padding:6px 10px; font-size:11px; text-align:center; width:50%;&quot;&gt;Output shape: &lt;b&gt;(None, 256, 16)&lt;/b&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;" style="text;html=1;whiteSpace=wrap;overflow=hidden;rounded=0;strokeColor=#000000;strokeWidth=1.5;fillColor=#ffffff;" vertex="1" parent="1">
+      <mxGeometry x="260" y="125" width="360" height="56" as="geometry" />
+    </mxCell>
+
+    <mxCell id="node_maxpool" value="&lt;table style=&quot;width:100%; border-collapse:collapse; font-family:Arial,sans-serif;&quot;&gt;&lt;tr style=&quot;background-color:#000000; color:#ffffff;&quot;&gt;&lt;td colspan=&quot;2&quot; style=&quot;padding:5px 8px; font-size:12px; font-weight:bold; text-align:center;&quot;&gt;max_pooling1d (MaxPooling1D)&lt;/td&gt;&lt;/tr&gt;&lt;tr style=&quot;background-color:#ffffff; color:#000000;&quot;&gt;&lt;td style=&quot;border:1.5px solid #000000; padding:6px 10px; font-size:11px; text-align:center; width:50%;&quot;&gt;Input shape: &lt;b&gt;(None, 256, 16)&lt;/b&gt;&lt;/td&gt;&lt;td style=&quot;border:1.5px solid #000000; padding:6px 10px; font-size:11px; text-align:center; width:50%;&quot;&gt;Output shape: &lt;b&gt;(None, 128, 16)&lt;/b&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;" style="text;html=1;whiteSpace=wrap;overflow=hidden;rounded=0;strokeColor=#000000;strokeWidth=1.5;fillColor=#ffffff;" vertex="1" parent="1">
+      <mxGeometry x="250" y="220" width="380" height="56" as="geometry" />
+    </mxCell>
+
+    <mxCell id="node_conv1d_1" value="&lt;table style=&quot;width:100%; border-collapse:collapse; font-family:Arial,sans-serif;&quot;&gt;&lt;tr style=&quot;background-color:#000000; color:#ffffff;&quot;&gt;&lt;td colspan=&quot;2&quot; style=&quot;padding:5px 8px; font-size:12px; font-weight:bold; text-align:center;&quot;&gt;conv1d_1 (Conv1D)&lt;/td&gt;&lt;/tr&gt;&lt;tr style=&quot;background-color:#ffffff; color:#000000;&quot;&gt;&lt;td style=&quot;border:1.5px solid #000000; padding:6px 10px; font-size:11px; text-align:center; width:50%;&quot;&gt;Input shape: &lt;b&gt;(None, 128, 16)&lt;/b&gt;&lt;/td&gt;&lt;td style=&quot;border:1.5px solid #000000; padding:6px 10px; font-size:11px; text-align:center; width:50%;&quot;&gt;Output shape: &lt;b&gt;(None, 128, 32)&lt;/b&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;" style="text;html=1;whiteSpace=wrap;overflow=hidden;rounded=0;strokeColor=#000000;strokeWidth=1.5;fillColor=#ffffff;" vertex="1" parent="1">
+      <mxGeometry x="90" y="325" width="360" height="56" as="geometry" />
+    </mxCell>
+
+    <mxCell id="node_maxpool_1" value="&lt;table style=&quot;width:100%; border-collapse:collapse; font-family:Arial,sans-serif;&quot;&gt;&lt;tr style=&quot;background-color:#000000; color:#ffffff;&quot;&gt;&lt;td colspan=&quot;2&quot; style=&quot;padding:5px 8px; font-size:12px; font-weight:bold; text-align:center;&quot;&gt;max_pooling1d_1 (MaxPooling1D)&lt;/td&gt;&lt;/tr&gt;&lt;tr style=&quot;background-color:#ffffff; color:#000000;&quot;&gt;&lt;td style=&quot;border:1.5px solid #000000; padding:6px 10px; font-size:11px; text-align:center; width:50%;&quot;&gt;Input shape: &lt;b&gt;(None, 128, 32)&lt;/b&gt;&lt;/td&gt;&lt;td style=&quot;border:1.5px solid #000000; padding:6px 10px; font-size:11px; text-align:center; width:50%;&quot;&gt;Output shape: &lt;b&gt;(None, 64, 32)&lt;/b&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;" style="text;html=1;whiteSpace=wrap;overflow=hidden;rounded=0;strokeColor=#000000;strokeWidth=1.5;fillColor=#ffffff;" vertex="1" parent="1">
+      <mxGeometry x="80" y="420" width="380" height="56" as="geometry" />
+    </mxCell>
+
+    <mxCell id="node_flatten_1" value="&lt;table style=&quot;width:100%; border-collapse:collapse; font-family:Arial,sans-serif;&quot;&gt;&lt;tr style=&quot;background-color:#000000; color:#ffffff;&quot;&gt;&lt;td colspan=&quot;2&quot; style=&quot;padding:5px 8px; font-size:12px; font-weight:bold; text-align:center;&quot;&gt;flatten_1 (Flatten)&lt;/td&gt;&lt;/tr&gt;&lt;tr style=&quot;background-color:#ffffff; color:#000000;&quot;&gt;&lt;td style=&quot;border:1.5px solid #000000; padding:6px 10px; font-size:11px; text-align:center; width:50%;&quot;&gt;Input shape: &lt;b&gt;(None, 64, 32)&lt;/b&gt;&lt;/td&gt;&lt;td style=&quot;border:1.5px solid #000000; padding:6px 10px; font-size:11px; text-align:center; width:50%;&quot;&gt;Output shape: &lt;b&gt;(None, 2048)&lt;/b&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;" style="text;html=1;whiteSpace=wrap;overflow=hidden;rounded=0;strokeColor=#000000;strokeWidth=1.5;fillColor=#ffffff;" vertex="1" parent="1">
+      <mxGeometry x="100" y="520" width="340" height="56" as="geometry" />
+    </mxCell>
+
+    <mxCell id="node_flatten" value="&lt;table style=&quot;width:100%; border-collapse:collapse; font-family:Arial,sans-serif;&quot;&gt;&lt;tr style=&quot;background-color:#000000; color:#ffffff;&quot;&gt;&lt;td colspan=&quot;2&quot; style=&quot;padding:5px 8px; font-size:12px; font-weight:bold; text-align:center;&quot;&gt;flatten (Flatten)&lt;/td&gt;&lt;/tr&gt;&lt;tr style=&quot;background-color:#ffffff; color:#000000;&quot;&gt;&lt;td style=&quot;border:1.5px solid #000000; padding:6px 10px; font-size:11px; text-align:center; width:50%;&quot;&gt;Input shape: &lt;b&gt;(None, 128, 16)&lt;/b&gt;&lt;/td&gt;&lt;td style=&quot;border:1.5px solid #000000; padding:6px 10px; font-size:11px; text-align:center; width:50%;&quot;&gt;Output shape: &lt;b&gt;(None, 2048)&lt;/b&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;" style="text;html=1;whiteSpace=wrap;overflow=hidden;rounded=0;strokeColor=#000000;strokeWidth=1.5;fillColor=#ffffff;" vertex="1" parent="1">
+      <mxGeometry x="490" y="420" width="340" height="56" as="geometry" />
+    </mxCell>
+
+    <mxCell id="node_hirota" value="&lt;table style=&quot;width:100%; border-collapse:collapse; font-family:Arial,sans-serif;&quot;&gt;&lt;tr style=&quot;background-color:#000000; color:#ffffff;&quot;&gt;&lt;td colspan=&quot;2&quot; style=&quot;padding:5px 8px; font-size:12px; font-weight:bold; text-align:center;&quot;&gt;hirota_bilinear (HirotaBilinear)&lt;/td&gt;&lt;/tr&gt;&lt;tr style=&quot;background-color:#ffffff; color:#000000;&quot;&gt;&lt;td style=&quot;border:1.5px solid #000000; padding:6px 10px; font-size:11px; text-align:center; width:56%;&quot;&gt;Input shape: &lt;b&gt;[(None, 2048), (None, 2048)]&lt;/b&gt;&lt;/td&gt;&lt;td style=&quot;border:1.5px solid #000000; padding:6px 10px; font-size:11px; text-align:center; width:44%;&quot;&gt;Output shape: &lt;b&gt;(None, 32)&lt;/b&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;" style="text;html=1;whiteSpace=wrap;overflow=hidden;rounded=0;strokeColor=#000000;strokeWidth=1.5;fillColor=#ffffff;" vertex="1" parent="1">
+      <mxGeometry x="230" y="625" width="420" height="56" as="geometry" />
+    </mxCell>
+
+    <mxCell id="node_dense" value="&lt;table style=&quot;width:100%; border-collapse:collapse; font-family:Arial,sans-serif;&quot;&gt;&lt;tr style=&quot;background-color:#000000; color:#ffffff;&quot;&gt;&lt;td colspan=&quot;2&quot; style=&quot;padding:5px 8px; font-size:12px; font-weight:bold; text-align:center;&quot;&gt;dense (Dense)&lt;/td&gt;&lt;/tr&gt;&lt;tr style=&quot;background-color:#ffffff; color:#000000;&quot;&gt;&lt;td style=&quot;border:1.5px solid #000000; padding:6px 10px; font-size:11px; text-align:center; width:50%;&quot;&gt;Input shape: &lt;b&gt;(None, 32)&lt;/b&gt;&lt;/td&gt;&lt;td style=&quot;border:1.5px solid #000000; padding:6px 10px; font-size:11px; text-align:center; width:50%;&quot;&gt;Output shape: &lt;b&gt;(None, 32)&lt;/b&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;" style="text;html=1;whiteSpace=wrap;overflow=hidden;rounded=0;strokeColor=#000000;strokeWidth=1.5;fillColor=#ffffff;" vertex="1" parent="1">
+      <mxGeometry x="290" y="725" width="300" height="56" as="geometry" />
+    </mxCell>
+
+    <mxCell id="node_dense_1" value="&lt;table style=&quot;width:100%; border-collapse:collapse; font-family:Arial,sans-serif;&quot;&gt;&lt;tr style=&quot;background-color:#000000; color:#ffffff;&quot;&gt;&lt;td colspan=&quot;2&quot; style=&quot;padding:5px 8px; font-size:12px; font-weight:bold; text-align:center;&quot;&gt;dense_1 (Dense)&lt;/td&gt;&lt;/tr&gt;&lt;tr style=&quot;background-color:#ffffff; color:#000000;&quot;&gt;&lt;td style=&quot;border:1.5px solid #000000; padding:6px 10px; font-size:11px; text-align:center; width:50%;&quot;&gt;Input shape: &lt;b&gt;(None, 32)&lt;/b&gt;&lt;/td&gt;&lt;td style=&quot;border:1.5px solid #000000; padding:6px 10px; font-size:11px; text-align:center; width:50%;&quot;&gt;Output shape: &lt;b&gt;(None, 1)&lt;/b&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;" style="text;html=1;whiteSpace=wrap;overflow=hidden;rounded=0;strokeColor=#000000;strokeWidth=1.5;fillColor=#ffffff;" vertex="1" parent="1">
+      <mxGeometry x="300" y="825" width="280" height="56" as="geometry" />
+    </mxCell>
+
+    <mxCell id="e_in_conv" edge="1" parent="1" source="node_input" target="node_conv1d" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#000000;strokeWidth=1.5;endArrow=classic;endFill=1;">
+      <mxGeometry relative="1" as="geometry" />
+    </mxCell>
+
+    <mxCell id="e_conv_pool" edge="1" parent="1" source="node_conv1d" target="node_maxpool" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#000000;strokeWidth=1.5;endArrow=classic;endFill=1;">
+      <mxGeometry relative="1" as="geometry" />
+    </mxCell>
+
+    <mxCell id="e_pool_conv1" edge="1" parent="1" source="node_maxpool" target="node_conv1d_1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#000000;strokeWidth=1.5;endArrow=classic;endFill=1;">
+      <mxGeometry relative="1" as="geometry" />
+    </mxCell>
+
+    <mxCell id="e_conv1_pool1" edge="1" parent="1" source="node_conv1d_1" target="node_maxpool_1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#000000;strokeWidth=1.5;endArrow=classic;endFill=1;">
+      <mxGeometry relative="1" as="geometry" />
+    </mxCell>
+
+    <mxCell id="e_pool1_flat1" edge="1" parent="1" source="node_maxpool_1" target="node_flatten_1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#000000;strokeWidth=1.5;endArrow=classic;endFill=1;">
+      <mxGeometry relative="1" as="geometry" />
+    </mxCell>
+
+    <mxCell id="e_pool_flat" edge="1" parent="1" source="node_maxpool" target="node_flatten" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#000000;strokeWidth=1.5;endArrow=classic;endFill=1;">
+      <mxGeometry relative="1" as="geometry" />
+    </mxCell>
+
+    <mxCell id="e_flat1_hirota" edge="1" parent="1" source="node_flatten_1" target="node_hirota" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#000000;strokeWidth=1.5;endArrow=classic;endFill=1;">
+      <mxGeometry relative="1" as="geometry" />
+    </mxCell>
+
+    <mxCell id="e_flat_hirota" edge="1" parent="1" source="node_flatten" target="node_hirota" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#000000;strokeWidth=1.5;endArrow=classic;endFill=1;">
+      <mxGeometry relative="1" as="geometry" />
+    </mxCell>
+
+    <mxCell id="e_hirota_dense" edge="1" parent="1" source="node_hirota" target="node_dense" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#000000;strokeWidth=1.5;endArrow=classic;endFill=1;">
+      <mxGeometry relative="1" as="geometry" />
+    </mxCell>
+
+    <mxCell id="e_dense_dense1" edge="1" parent="1" source="node_dense" target="node_dense_1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#000000;strokeWidth=1.5;endArrow=classic;endFill=1;">
+      <mxGeometry relative="1" as="geometry" />
+    </mxCell>
+
+  </root>
+</mxGraphModel>
