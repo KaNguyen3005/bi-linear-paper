@@ -93,7 +93,7 @@ class ModelTrainer:
     @torch.no_grad()
     def evaluate_test(self, warmup_batches: int = 5) -> Dict[str, Any]:
         if self.best_checkpoint_path.exists():
-            state = torch.load(self.best_checkpoint_path, map_location=self.device)
+            state = torch.load(self.best_checkpoint_path, map_location=self.device, weights_only=True)
             self.model.load_state_dict(state)
 
         self.model.eval()

@@ -1,0 +1,159 @@
+# src/train.py
+import argparse
+import json
+from pathlib import Path
+from typing import Dict, Any, Optional
+import torch
+import torch.nn as nn
+from src.models import (
+    HirotaBiNN,
+    SimpleRNNClassifier,
+    LSTMClassifier,
+    TransformerClassifier
+)
+from src.data.vocab import Vocabulary
+from src.data.dataset import create_dataloader
+from src.data.download import load_or_download_uit_vsfc
+from src.data.pipeline import run_pipeline
+from src.training.trainer import ModelTrainer
+
+MODEL_REGISTRY = {
+    "hirota": HirotaBiNN,
+    "rnn": SimpleRNNClassifier,
+    "lstm": LSTMClassifier,
+    "transformer": TransformerClassifier,
+}
+
+def get_device(device_arg: str) -> torch.device:
+    if device_arg == "cuda" or (device_arg == "auto" and torch.cuda.is_available()):
+        return torch.device("cuda")
+    return torch.device("cpu")
+
+def build_model(
+    model_name: str,
+    vocab_size: int,
+    embed_dim: int = 128,
+    hidden_dim: int = 128,
+    num_classes: int = 3,
+    dropout: float = 0.3,
+    pad_idx: int = 0
+) -> nn.Module:
+    if model_name not in MODEL_REGISTRY:
+        raise ValueError(f"Unknown model: {model_name}. Choices: {list(MODEL_REGISTRY.keys())}")
+    cls = MODEL_REGISTRY[model_name]
+    if model_name == "transformer":
+        return cls(
+            vocab_size=vocab_size,
+            embed_dim=embed_dim,
+            num_classes=num_classes,
+            dropout=dropout,
+            pad_idx=pad_idx
+        )
+    return cls(
+        vocab_size=vocab_size,
+        embed_dim=embed_dim,
+        hidden_dim=hidden_dim,
+        num_classes=num_classes,
+        dropout=dropout,
+        pad_idx=pad_idx
+    )
+
+def run_training(
+    model_name: str,
+    data_dir: Path = Path("data"),
+    output_dir: Path = Path("results"),
+    checkpoint_dir: Path = Path("checkpoints"),
+    epochs: int = 50,
+    batch_size: int = 64,
+    lr: float = 1e-3,
+    device: str = "auto",
+    dry_run: bool = False
+) -> Dict[str, Any]:
+    dev = get_device(device)
+    output_dir = Path(output_dir)
+    checkpoint_dir = Path(checkpoint_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    checkpoint_dir.mkdir(parents=True, exist_ok=True)
+
+    data_dir = Path(data_dir)
+    vocab_path = data_dir / "processed" / "vocab.json"
+    if not vocab_path.exists():
+        vocab = run_pipeline(data_dir=data_dir)
+    else:
+        vocab = Vocabulary.load(vocab_path)
+
+    raw_data = load_or_download_uit_vsfc(data_dir)
+
+    if dry_run:
+        # Use a small slice of data for instant verification
+        train_records = raw_data["train"][:16]
+        val_records = raw_data["val"][:16]
+        test_records = raw_data["test"][:16]
+        epochs = 1
+        batch_size = min(batch_size, 8)
+    else:
+        train_records = raw_data["train"]
+        val_records = raw_data["val"]
+        test_records = raw_data["test"]
+
+    train_loader = create_dataloader(train_records, vocab, batch_size=batch_size, shuffle=True)
+    val_loader = create_dataloader(val_records, vocab, batch_size=batch_size, shuffle=False)
+    test_loader = create_dataloader(test_records, vocab, batch_size=batch_size, shuffle=False)
+
+    model = build_model(model_name, vocab_size=len(vocab), pad_idx=vocab.pad_idx)
+    optimizer = torch.optim.Adam(model.parameters(), lr=lr)
+    criterion = nn.CrossEntropyLoss()
+
+    trainer = ModelTrainer(
+        model=model,
+        model_name=model_name,
+        train_loader=train_loader,
+        val_loader=val_loader,
+        test_loader=test_loader,
+        optimizer=optimizer,
+        criterion=criterion,
+        device=dev,
+        epochs=epochs,
+        checkpoint_dir=checkpoint_dir
+    )
+
+    summary = trainer.fit()
+
+    result_file = output_dir / f"{model_name}_results.json"
+    with open(result_file, "w", encoding="utf-8") as f:
+        json.dump(summary, f, indent=2)
+
+    return summary
+
+def main():
+    parser = argparse.ArgumentParser(description="UIT-VSFC Sentiment Training & Evaluation Engine")
+    parser.add_argument("--model", type=str, default="hirota", choices=["hirota", "rnn", "lstm", "transformer", "all"], help="Model to train")
+    parser.add_argument("--epochs", type=int, default=50, help="Training epochs")
+    parser.add_argument("--batch-size", type=int, default=64, help="Batch size")
+    parser.add_argument("--lr", type=float, default=1e-3, help="Learning rate")
+    parser.add_argument("--data-dir", type=str, default="data", help="Root data folder")
+    parser.add_argument("--output-dir", type=str, default="results", help="Directory for metric summaries")
+    parser.add_argument("--checkpoint-dir", type=str, default="checkpoints", help="Directory for model checkpoints")
+    parser.add_argument("--device", type=str, default="auto", choices=["auto", "cuda", "cpu"], help="Computation device")
+    parser.add_argument("--dry-run", action="store_true", help="Run 1 epoch over a tiny slice for smoke-testing")
+
+    args = parser.parse_args()
+
+    models_to_run = list(MODEL_REGISTRY.keys()) if args.model == "all" else [args.model]
+
+    for m in models_to_run:
+        print(f"\n================ Running Training for: {m.upper()} ================")
+        run_training(
+            model_name=m,
+            data_dir=Path(args.data_dir),
+            output_dir=Path(args.output_dir),
+            checkpoint_dir=Path(args.checkpoint_dir),
+            epochs=args.epochs,
+            batch_size=args.batch_size,
+            lr=args.lr,
+            device=args.device,
+            dry_run=args.dry_run
+        )
+
+if __name__ == "__main__":
+    main()
