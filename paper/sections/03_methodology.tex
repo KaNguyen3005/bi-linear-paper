@@ -1,51 +1,57 @@
 \section{Methodology}\label{sec:methodology}
 
 \subsection{Continuous Hirota Bilinear Differential Operator}\label{subsec:hirota_continuous}
-In non-linear mathematical physics, the Hirota bilinear differential operator $D_x$ was formulated by Ryogo Hirota~\cite{hirota1971exact} to construct exact multi-soliton solutions for integrable partial differential equations. For two differentiable functions $f(x)$ and $g(x)$:
-\begin{equation}
-D_x(f \cdot g) = \left.\left(\frac{\partial}{\partial x} - \frac{\partial}{\partial x'}\right) f(x) g(x')\right|_{x'=x} = \left(\frac{\partial f}{\partial x}\right) g - f \left(\frac{\partial g}{\partial x}\right).
+In non-linear mathematical physics, the Hirota bilinear differential operator $D_x$ was formulated by Ryogo Hirota~\cite{hirota1971exact} to construct exact multi-soliton solutions for integrable partial differential equations. For two differentiable functions $f(x)$ and $g(x)$, the continuous bilinear differential operator is defined as:
+\begin{align}
+D_x(f \cdot g) &= \left.\left(\frac{\partial}{\partial x} - \frac{\partial}{\partial x'}\right) f(x) g(x')\right|_{x'=x} \nonumber \\
+&= \left(\frac{\partial f}{\partial x}\right) g - f \left(\frac{\partial g}{\partial x}\right).
 \label{eq:hirota_continuous}
-\end{equation}
-In soliton physics, solitary waves collide non-linearly, undergoing localized differential interference while preserving their waveforms~\cite{hirota1971exact}. In bidirectional NLP modeling, forward ($\vec{\mathbf{h}}$) and backward ($\overleftarrow{\mathbf{h}}$) recurrent flows collide similarly at adversative conjunctions (e.g., \textit{``nhưng''} [but]). Rather than additive concatenation, the antisymmetric derivative in Eq.~(\ref{eq:hirota_continuous}) captures relative spatial-temporal change rates, providing an ideal inductive bias for destructive and constructive contextual collisions.
+\end{align}
+In soliton physics, solitary wave packets collide non-linearly, undergoing localized differential interference while preserving their waveforms~\cite{hirota1971exact}. In bidirectional NLP sequence modeling, forward ($\vec{\mathbf{h}}$) and backward ($\overleftarrow{\mathbf{h}}$) recurrent flows collide similarly at adversative conjunctions (e.g., \textit{``nhưng''} [but]). Rather than additive concatenation, the antisymmetric derivative in Eq.~(\ref{eq:hirota_continuous}) captures relative spatial-temporal change rates, providing an ideal inductive bias for destructive and constructive contextual collisions.
 
 \subsection{Discrete Neural Parameterization}\label{subsec:hirota_discrete}
-Let $\mathbf{f}_t, \mathbf{g}_t \in \mathbb{R}^H$ denote forward and backward representations at position $t \in \{1, \dots, T\}$. We parameterize the \textit{HirotaBilinearFusion} module via three complementary interaction terms:
+Let $\mathbf{f}_t, \mathbf{g}_t \in \mathbb{R}^H$ denote forward and backward representations at sequence position $t \in \{1, \dots, T\}$. We parameterize the \textit{HirotaBilinearFusion} module through three complementary interaction terms:
 \begin{align}
-\mathbf{z}_{\text{diff}} &= (\mathbf{W}_1 \mathbf{f}_t) \odot \mathbf{g}_t - \mathbf{f}_t \odot (\mathbf{W}_2 \mathbf{g}_t) \in \mathbb{R}^H, \label{eq:z_diff} \\
-\mathbf{z}_{\text{mult}} &= (\mathbf{W}_m^f \mathbf{f}_t) \odot (\mathbf{W}_m^g \mathbf{g}_t) \in \mathbb{R}^H, \quad \mathbf{z}_{\text{skip}} = [\mathbf{f}_t \,\|\, \mathbf{g}_t] \in \mathbb{R}^{2H}, \label{eq:z_mult_skip}
+\mathbf{z}_{\text{diff}} &= (\mathbf{W}_1 \mathbf{f}_t) \odot \mathbf{g}_t - \mathbf{f}_t \odot (\mathbf{W}_2 \mathbf{g}_t), \label{eq:z_diff} \\
+\mathbf{z}_{\text{mult}} &= (\mathbf{W}_m^f \mathbf{f}_t) \odot (\mathbf{W}_m^g \mathbf{g}_t), \label{eq:z_mult} \\
+\mathbf{z}_{\text{skip}} &= [\mathbf{f}_t \,\|\, \mathbf{g}_t], \label{eq:z_skip}
 \end{align}
-where $\mathbf{W}_1, \mathbf{W}_2, \mathbf{W}_m^f, \mathbf{W}_m^g \in \mathbb{R}^{H \times H}$ are learnable projection matrices, $\odot$ denotes Hadamard product, and $[\,\cdot\,\|\,\cdot\,]$ represents concatenation. Here, $\mathbf{z}_{\text{diff}}$ discretizes the continuous Hirota derivative to isolate directional divergence and negation; $\mathbf{z}_{\text{mult}}$ captures symmetric semantic reinforcement~\cite{kim2017hadamard}; and $\mathbf{z}_{\text{skip}}$ preserves first-order features. The composite vector $\mathbf{z}_{\text{comp}} = [\mathbf{z}_{\text{diff}} \,\|\, \mathbf{z}_{\text{mult}} \,\|\, \mathbf{z}_{\text{skip}}] \in \mathbb{R}^{4H}$ is projected into the hidden space via:
+where $\mathbf{W}_1, \mathbf{W}_2, \mathbf{W}_m^f, \mathbf{W}_m^g \in \mathbb{R}^{H \times H}$ are learnable projection matrices, $\odot$ denotes the Hadamard element-wise product, and $[\,\cdot\,\|\,\cdot\,]$ represents vector concatenation. 
+
+In this parameterization, the antisymmetric differential term $\mathbf{z}_{\text{diff}}$ in Eq.~(\ref{eq:z_diff}) discretizes the continuous Hirota derivative of Eq.~(\ref{eq:hirota_continuous}) to isolate directional divergence and sentiment negation; the symmetric multiplicative term $\mathbf{z}_{\text{mult}}$ in Eq.~(\ref{eq:z_mult}) captures second-order contextual correlations~\cite{kim2017hadamard}; and the linear skip connection $\mathbf{z}_{\text{skip}}$ in Eq.~(\ref{eq:z_skip}) preserves direct first-order features. The composite interaction vector $\mathbf{z}_{\text{comp}} = [\mathbf{z}_{\text{diff}} \,\|\, \mathbf{z}_{\text{mult}} \,\|\, \mathbf{z}_{\text{skip}}] \in \mathbb{R}^{4H}$ is subsequently projected into the hidden representation space via:
 \begin{equation}
-\mathbf{h}_{\text{fused}} = \text{Dropout}\left(\text{GELU}\left(\text{LayerNorm}\left(\mathbf{W}_{\text{proj}} \mathbf{z}_{\text{comp}} + \mathbf{b}\right)\right)\right),
+\mathbf{h}_{\text{fused}} = \text{Dropout}(\text{GELU}(\text{LN}(\mathbf{W}_{\text{proj}} \mathbf{z}_{\text{comp}} + \mathbf{b}))),
 \label{eq:h_fused}
 \end{equation}
-where $\mathbf{W}_{\text{proj}} \in \mathbb{R}^{H \times 4H}$ and $\mathbf{b} \in \mathbb{R}^H$.
+where $\mathbf{W}_{\text{proj}} \in \mathbb{R}^{H \times 4H}$, $\mathbf{b} \in \mathbb{R}^H$, and $\text{LN}(\cdot)$ denotes Layer Normalization. The non-linear projection in Eq.~(\ref{eq:h_fused}) ensures smooth gradient propagation and robust regularization across both interaction channels.
 
 \subsection{Dual Architectural Paradigms: Base vs. Proposed}\label{subsec:hirota_dual_arch}
-An embedding matrix $\mathbf{E} \in \mathbb{R}^{|\mathcal{V}| \times D}$ maps token indices $\mathbf{x} = (x_1, \dots, x_T)$ to dense vectors $\mathbf{e}_t \in \mathbb{R}^D$, processed by a bidirectional LSTM: $\vec{\mathbf{h}}_t = \overrightarrow{\text{LSTM}}(\mathbf{e}_t, \vec{\mathbf{h}}_{t-1})$ and $\overleftarrow{\mathbf{h}}_t = \overleftarrow{\text{LSTM}}(\mathbf{e}_t, \overleftarrow{\mathbf{h}}_{t+1})$. We formulate two deployment paradigms:
+An embedding matrix $\mathbf{E} \in \mathbb{R}^{|\mathcal{V}| \times D}$ maps token indices $\mathbf{x} = (x_1, \dots, x_T)$ to dense vectors $\mathbf{e}_t \in \mathbb{R}^D$, processed by a bidirectional LSTM: $\vec{\mathbf{h}}_t = \overrightarrow{\text{LSTM}}(\mathbf{e}_t, \vec{\mathbf{h}}_{t-1})$ and $\overleftarrow{\mathbf{h}}_t = \overleftarrow{\text{LSTM}}(\mathbf{e}_t, \overleftarrow{\mathbf{h}}_{t+1})$. Based on where the Hirota fusion operator is positioned, we formulate two distinct deployment paradigms:
 
-\noindent\textbf{Hirota-BiNN (Base): Sequence-Level Fusion:} Recurrent states are globally mean-pooled across non-padded tokens $t \le L$: $\mathbf{f}_{\text{seq}} = \frac{1}{L}\sum_{t=1}^L \vec{\mathbf{h}}_t$, $\mathbf{g}_{\text{seq}} = \frac{1}{L}\sum_{t=1}^L \overleftarrow{\mathbf{h}}_t$. A single Hirota fusion is applied: $\mathbf{h}_{\text{base}} = \text{HirotaBilinearFusion}(\mathbf{f}_{\text{seq}}, \mathbf{g}_{\text{seq}})$, with linear head $\hat{\mathbf{y}} = \mathbf{W}_{\text{cls}} \mathbf{h}_{\text{base}} + \mathbf{b}_{\text{cls}} \in \mathbb{R}^3$.
-
-\begin{figure}[t]
-  \centering
-  \includegraphics[width=0.65\linewidth,height=2.3cm,keepaspectratio]{figures/exports/hirota_binn_architecture.pdf}
-  \vspace*{-6pt}
-  \caption{Overview of \textit{Hirota-BiNN (Proposed)}: BiLSTM forward and backward flows interact at each token via differential ($\mathbf{z}_{\text{diff}}$), multiplicative ($\mathbf{z}_{\text{mult}}$), and skip ($\mathbf{z}_{\text{skip}}$) terms, followed by length-aware self-attentive pooling and 3-class sentiment prediction.}
-  \label{fig:hirota_binn_arch}
-\end{figure}
+\noindent\textbf{Hirota-BiNN (Base): Sequence-Level Fusion:} Recurrent states are globally mean-pooled across non-padded tokens $t \le L$:
+\begin{equation}
+\mathbf{f}_{\text{seq}} = \frac{1}{L}\sum_{t=1}^L \vec{\mathbf{h}}_t, \quad \mathbf{g}_{\text{seq}} = \frac{1}{L}\sum_{t=1}^L \overleftarrow{\mathbf{h}}_t.
+\label{eq:base_pooling}
+\end{equation}
+A single sequence-level Hirota fusion is applied to the pooled representations:
+\begin{equation}
+\mathbf{h}_{\text{base}} = \text{HirotaBilinearFusion}(\mathbf{f}_{\text{seq}}, \mathbf{g}_{\text{seq}}),
+\label{eq:h_base}
+\end{equation}
+yielding sentiment classification logits through linear head $\hat{\mathbf{y}} = \mathbf{W}_{\text{cls}} \mathbf{h}_{\text{base}} + \mathbf{b}_{\text{cls}} \in \mathbb{R}^3$.
 
 \noindent\textbf{Hirota-BiNN (Proposed): Token-Level Fusion with Attentive Pooling:}
-To preserve localized sentiment dynamics, \textit{Hirota-BiNN (Proposed)} evaluates fusion point-wise at every sequence timestep $t \in \{1, \dots, T\}$ (Figure~\ref{fig:hirota_binn_arch}):
+To retain localized sentiment dynamics, \textit{Hirota-BiNN (Proposed)} evaluates the Hirota bilinear fusion operator point-wise at every sequence timestep $t \in \{1, \dots, T\}$:
 \begin{equation}
 \mathbf{Z}_t = \text{HirotaBilinearFusion}(\vec{\mathbf{h}}_t, \overleftarrow{\mathbf{h}}_t) \in \mathbb{R}^H.
 \label{eq:token_fusion}
 \end{equation}
-Length-aware self-attentive pooling compresses $\mathbf{Z} \in \mathbb{R}^{T \times H}$ into document representation $\mathbf{c} \in \mathbb{R}^H$:
-\begin{equation}
-\alpha_t = \frac{\exp(s_t)}{\sum_{j=1}^T \exp(s_j)}, \quad s_t = \begin{cases} \mathbf{w}_a^T \mathbf{Z}_t, & t \le L \\ -\infty, & t > L \end{cases}, \quad \mathbf{c} = \sum_{t=1}^T \alpha_t \mathbf{Z}_t,
-\label{eq:attn_pooling}
-\end{equation}
-where $\mathbf{w}_a \in \mathbb{R}^H$. Sentiment logits are computed via $\hat{\mathbf{y}} = \mathbf{W}_{\text{cls}} \mathbf{c} + \mathbf{b}_{\text{cls}} \in \mathbb{R}^3$.
+Following the token-level fusion in Eq.~(\ref{eq:token_fusion}), a length-aware self-attentive pooling mechanism dynamically compresses the sequence matrix $\mathbf{Z} \in \mathbb{R}^{T \times H}$ into a unified sentence representation $\mathbf{c} \in \mathbb{R}^H$:
+\begin{align}
+s_t &= \begin{cases} \mathbf{w}_a^T \mathbf{Z}_t, & t \le L \\ -\infty, & t > L \end{cases}, \quad \alpha_t = \frac{\exp(s_t)}{\sum_{j=1}^T \exp(s_j)}, \label{eq:attn_weights} \\
+\mathbf{c} &= \sum_{t=1}^T \alpha_t \mathbf{Z}_t, \quad \hat{\mathbf{y}} = \mathbf{W}_{\text{cls}} \mathbf{c} + \mathbf{b}_{\text{cls}} \in \mathbb{R}^3, \label{eq:attn_pooling}
+\end{align}
+where $\mathbf{w}_a \in \mathbb{R}^H$ is a learnable attention projection vector. In Eq.~(\ref{eq:attn_weights}), padding tokens ($t > L$) are strictly masked to $-\infty$, guaranteeing that the normalized weights $\alpha_t$ exclusively aggregate genuine feedback tokens. Final sentiment logits $\hat{\mathbf{y}}$ in Eq.~(\ref{eq:attn_pooling}) are directly passed to categorical cross-entropy optimization.
 
 \subsection{Computational Complexity and Efficiency}\label{subsec:hirota_complexity}
-\textit{Hirota-BiNN (Proposed)} exhibits linear time complexity in sequence length $T$: $\mathcal{O}_{\text{total}} = \mathcal{O}(T \cdot H^2)$, contrasting with the quadratic scaling $\mathcal{O}(T^2 \cdot H)$ of Transformers~\cite{vaswani2017attention}. Total parameter count is 592,771 (Proposed) versus 592,643 (Base)---differing solely by the 128 weights of $\mathbf{w}_a$. Weighing only 2.3~MB, the model executes on commodity CPUs at 0.07~ms latency (14,177 samples/s), ideally suited for edge educational portals.
+\textit{Hirota-BiNN (Proposed)} exhibits linear time complexity in sequence length $T$: $\mathcal{O}_{\text{total}} = \mathcal{O}(T \cdot H^2)$, contrasting with the quadratic scaling $\mathcal{O}(T^2 \cdot H)$ of Transformers~\cite{vaswani2017attention}. Total parameter count is 592,771 (Proposed) versus 592,643 (Base)---differing solely by the 128 scalar weights of $\mathbf{w}_a$ in Eq.~(\ref{eq:attn_weights}). Weighing only 2.3~MB, the model executes on commodity CPUs at 0.07~ms latency (14,177 samples/s), ideally suited for edge educational portals.

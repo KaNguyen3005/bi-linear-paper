@@ -1,4 +1,4 @@
-\documentclass[pdflatex,sn-mathphys-num]{sn-jnl}% Math and Physical Sciences Numbered Reference Style
+\documentclass[pdflatex,sn-mathphys-num,iicol]{sn-jnl}% Math and Physical Sciences Numbered Reference Style, Two-Column Mode
 \usepackage[T5]{fontenc}
 \usepackage[utf8]{inputenc}
 \usepackage{graphicx}%
@@ -36,16 +36,16 @@
 
 \title[Hirota-BiNN for Low-Resource Educational Sentiment Analysis]{Hirota-BiNN: A Bilinear Differential Recurrent Network for Low-Resource Educational Sentiment Analysis}
 
+\author[1]{\fnm{M\^o Ha M\'ach} \sur{Bu Ba Ka}}\email{n23dccn164@student.ptithcm.edu.vn}
 \author*[1]{\fnm{Nguyen} \sur{Minh Tuan}}\email{minhtuan@ptit.edu.vn}
 
-\affil*[1]{\orgname{Posts and Telecommunications Institute of Technology}, \city{Ho Chi Minh City}, \country{Vietnam}}
+\affil*[1]{\orgdiv{Faculty of Information Technology}, \orgname{Posts and Telecommunications Institute of Technology}, \orgaddress{\city{Ho Chi Minh City}, \postcode{700000}, \country{Vietnam}}}
 
 \abstract{Automated sentiment analysis of Vietnamese student feedback is essential for objective pedagogical evaluation and quality assurance. However, standard bidirectional recurrent neural networks (BiRNNs) combine forward and backward states via linear concatenation or addition, failing to capture non-linear, destructive or constructive token collisions. We propose the \textbf{Hirota Bilinear Neural Network (Hirota-BiNN)}, adapting Hirota's bilinear differential operator from soliton wave physics into discrete neural sequence modeling. We present sequence-level \textit{Hirota-BiNN (Base)} and token-level attentive \textit{Hirota-BiNN (Proposed)}. On UIT-VSFC, \textit{Hirota-BiNN (Proposed)} achieves state-of-the-art results with 90.46\% Accuracy and 76.32\% Macro-F1 (+0.69\% over LSTM, +1.74\% over Transformer), operating at 0.07~ms CPU latency with only 592k parameters.}
 
 \keywords{Bilinear Neural Networks, Hirota Operator, Educational Sentiment Analysis, Low-Resource NLP}
 
 \maketitle
-\vspace*{-46pt}
 
 \input{sections/01_introduction.tex}
 \input{sections/02_related_work.tex}
