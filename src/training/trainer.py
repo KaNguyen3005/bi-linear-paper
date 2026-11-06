@@ -20,7 +20,10 @@ class ModelTrainer:
         device: torch.device,
         epochs: int = 50,
         checkpoint_dir: Path = Path("checkpoints"),
-        max_grad_norm: float = 5.0
+        max_grad_norm: float = 5.0,
+        patience: int = 5,
+        early_stopping_metric: str = "val_loss",
+        lr_scheduler: Optional[Any] = None
     ):
         self.model = model.to(device)
         self.model_name = model_name
@@ -36,6 +39,9 @@ class ModelTrainer:
         self.max_grad_norm = max_grad_norm
         self.best_checkpoint_path = self.checkpoint_dir / f"{self.model_name}_best.pt"
         self.timer = BenchmarkTimer(device=device)
+        self.patience = patience
+        self.early_stopping_metric = early_stopping_metric.lower()
+        self.lr_scheduler = lr_scheduler
 
     def train_epoch(self) -> Tuple[float, float]:
         self.model.train()
@@ -147,33 +153,76 @@ class ModelTrainer:
 
     def fit(self) -> Dict[str, Any]:
         best_val_f1 = -1.0
+        best_val_loss = float("inf")
+        best_metric_val = float("inf") if self.early_stopping_metric == "val_loss" else -1.0
+        best_epoch = 1
+        patience_counter = 0
+        early_stopped = False
         history = []
         total_train_start = time.perf_counter()
 
         for epoch in range(1, self.epochs + 1):
             train_loss, epoch_duration = self.train_epoch()
             val_loss, val_metrics = self.validate()
+            current_lr = self.optimizer.param_groups[0]["lr"]
 
             history.append({
                 "epoch": epoch,
                 "train_loss": train_loss,
                 "val_loss": val_loss,
                 "val_metrics": val_metrics,
-                "epoch_duration_sec": epoch_duration
+                "epoch_duration_sec": epoch_duration,
+                "lr": current_lr
             })
 
+            # Track global bests
             if val_metrics["macro_f1"] > best_val_f1:
                 best_val_f1 = val_metrics["macro_f1"]
+            if val_loss < best_val_loss:
+                best_val_loss = val_loss
+
+            # Check improvement for early stopping metric
+            improved = False
+            if self.early_stopping_metric == "val_loss":
+                if val_loss < best_metric_val - 1e-5:
+                    improved = True
+                    best_metric_val = val_loss
+            else:  # macro_f1 or val_macro_f1
+                if val_metrics["macro_f1"] > best_metric_val + 1e-5:
+                    improved = True
+                    best_metric_val = val_metrics["macro_f1"]
+
+            if improved:
+                best_epoch = epoch
+                patience_counter = 0
                 torch.save(self.model.state_dict(), self.best_checkpoint_path)
+            else:
+                patience_counter += 1
+
+            if self.lr_scheduler is not None:
+                if isinstance(self.lr_scheduler, torch.optim.lr_scheduler.ReduceLROnPlateau):
+                    self.lr_scheduler.step(val_loss)
+                else:
+                    self.lr_scheduler.step()
+
+            if self.patience > 0 and patience_counter >= self.patience:
+                print(f"[{self.model_name.upper()}] Early stopping triggered at epoch {epoch} "
+                      f"(best epoch: {best_epoch}, best {self.early_stopping_metric}: {best_metric_val:.4f})")
+                early_stopped = True
+                break
 
         total_train_duration = time.perf_counter() - total_train_start
         test_results = self.evaluate_test()
 
         return {
             "model_name": self.model_name,
-            "epochs_trained": self.epochs,
+            "epochs_trained": len(history),
             "total_train_time": total_train_duration,
+            "best_epoch": best_epoch,
             "best_val_macro_f1": best_val_f1,
+            "best_val_loss": best_val_loss,
+            "early_stopped": early_stopped,
+            "early_stopping_metric": self.early_stopping_metric,
             "test_metrics": test_results["metrics"],
             "latency_ms": test_results["latency_ms"],
             "throughput": test_results["throughput"],
