@@ -1,11 +1,11 @@
 \section{Linguistic Analysis and Experimental Evaluation}\label{sec:experiments}
 
-\begin{figure*}[t]
+\begin{figure}[t]
 \centering
-\includegraphics[width=0.92\textwidth]{figures/exports/loss_and_confusion_matrix.pdf}
-\caption{(a) Training and validation cross-entropy loss trajectories up to convergence (epochs 1--10) comparing Hirota-BiNN (Proposed) against LSTM. (b) Confusion matrix for Hirota-BiNN (Proposed) on the UIT-VSFC test set across Negative, Neutral, and Positive classes.}
-\label{fig:loss_and_cm}
-\end{figure*}
+\includegraphics[width=0.92\columnwidth]{figures/exports/confusion_matrix.pdf}
+\caption{Test set confusion matrix for Hirota-BiNN (Proposed) on UIT-VSFC across Negative, Neutral, and Positive sentiment classes.}
+\label{fig:confusion_matrix}
+\end{figure}
 
 \begin{table*}[t]
 \centering
@@ -36,7 +36,7 @@ Models are trained for 50 epochs via Adam ($\eta = 10^{-3}$, $\beta_1 = 0.9$, $\
 \subsection{Benchmark Results and Inductive Bias Analysis}\label{subsec:benchmark_results}
 As reported in Table~\ref{tab:comparative_results}, Hirota-BiNN (Proposed) achieves state-of-the-art performance on UIT-VSFC with 90.46\% accuracy and 76.32\% Macro-F1 (78.53\% Precision, 74.85\% Recall), outperforming BiLSTM (+0.69\% F1) and Transformer (+1.74\% F1). Even without token attention, Hirota-BiNN (Base) attains 75.91\% F1, surpassing SimpleRNN (75.05\%) and Transformer (74.58\%). Furthermore, Hirota-BiNN (Proposed) delivers 0.07~ms CPU latency (14,177 seq/s) with 50-epoch training in 203.4~s, confirming edge deployment viability.
 
-\noindent\textbf{Loss Trajectories and Confusion Matrix Breakdown:} In Figure~\ref{fig:loss_and_cm}a, the training and validation loss curves illustrate that Hirota-BiNN (Proposed) converges stably within the initial 10 epochs, maintaining tighter generalization bounds and achieving optimal loss faster than the standard LSTM baseline. Furthermore, the test confusion matrix in Figure~\ref{fig:loss_and_cm}b reveals high class recalls on dominant sentiments: 93.6\% on Negative (1,319/1,409) and 93.2\% on Positive (1,482/1,590). Crucially, on the severe 7.0\% minority Neutral category, the model successfully identifies 63 instances, preventing the complete category collapse often observed in naive sequential models.
+\noindent\textbf{Confusion Matrix Breakdown:} In Figure~\ref{fig:confusion_matrix}, the test confusion matrix reveals high class recalls on dominant sentiments: 93.6\% on Negative (1,319/1,409) and 93.2\% on Positive (1,482/1,590). Crucially, on the severe 7.0\% minority Neutral category, the model successfully identifies 63 instances, preventing the complete category collapse often observed in naive sequential models.
 
 \noindent\textbf{Macro-F1 Progression and Localized Collisions:} Macro-F1 increases monotonically: SimpleRNN (75.05\%) $\to$ LSTM (75.63\%) $\to$ Base (75.91\%) $\to$ Proposed (76.32\%). In Hirota-BiNN (Base), premature mean-pooling smears localized polarity shifts into sequence averages. Conversely, Hirota-BiNN (Proposed) executes pointwise fusion via Eq.~(\ref{eq:token_fusion}) at every token, preserving sharp collisions at adversative markers, while attention weights $\alpha_t$ in Eq.~(\ref{eq:attn_weights}) emphasize salient sentiment tokens and mask padding positions ($t > L$).
 
