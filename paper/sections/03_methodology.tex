@@ -1,2 +1,140 @@
 \section{Methodology}\label{sec:methodology}
-We formulate the Hirota bilinear differential operator~\cite{hirota1971exact} in a discrete neural parameterization to capture non-linear cross-directional token interactions alongside recurrent representations~\cite{elman1990finding, hochreiter1997long, schuster1997bidirectional}.
+
+In this section, we formalize the mathematical foundation and architectural design of the proposed Hirota Bilinear Neural Network (Hirota-BiNN). We first derive the continuous Hirota bilinear differential operator from soliton wave theory, establish its discrete neural parameterization, introduce our dual architectural paradigms (\textit{Base} and \textit{Proposed}), and analyze the model's computational complexity.
+
+\subsection{Continuous Hirota Bilinear Differential Operator}\label{subsec:hirota_continuous}
+In non-linear mathematical physics, the Hirota bilinear differential operator was introduced by Ryogo Hirota~\cite{hirota1971exact} to construct exact multi-soliton solutions for non-linear integrable partial differential equations, such as the Korteweg--de Vries (KdV) and non-linear Schr{\"o}dinger equations. For two differentiable functions $f(x)$ and $g(x)$, the first-order Hirota bilinear operator $D_x$ is defined as:
+\begin{equation}
+D_x(f \cdot g) = \left.\left(\frac{\partial}{\partial x} - \frac{\partial}{\partial x'}\right) f(x) g(x')\right|_{x'=x} = \left(\frac{\partial f}{\partial x}\right) g - f \left(\frac{\partial g}{\partial x}\right).
+\label{eq:hirota_continuous}
+\end{equation}
+More generally, for multivariate functions $f(x, t)$ and $g(x, t)$, the higher-order Hirota operator $D_x^m D_t^n$ is expressed as:
+\begin{equation}
+D_x^m D_t^n (f \cdot g) = \left.\left(\frac{\partial}{\partial x} - \frac{\partial}{\partial x'}\right)^m \left(\frac{\partial}{\partial t} - \frac{\partial}{\partial t'}\right)^n f(x, t) g(x', t')\right|_{x'=x, t'=t}.
+\label{eq:hirota_multivar}
+\end{equation}
+
+\noindent\textbf{Physical Significance and Linguistic Analogy:} In soliton mechanics, solitary wave packets travel indefinitely through dispersive media while maintaining stable localized envelopes. When two solitons collide from opposing directions, their interaction is strictly non-linear: rather than superimposing linearly, they undergo localized differential interference and experience spatial-temporal phase shifts before continuing along their respective paths intact~\cite{hirota1971exact}. 
+
+In natural language sequence processing, bidirectional recurrent neural networks~\cite{schuster1997bidirectional, hochreiter1997long} generate two opposing contextual flows: a forward state sequence $\vec{\mathbf{h}}$ propagating from past to future, and a backward state sequence $\overleftarrow{\mathbf{h}}$ propagating from future to past. When processing evaluative discourse containing adversative markers (e.g., \textit{``giảng vi\^en nhiệt t\^nh nhưng b\`ai thi qu\'a kh\'o''} [``the lecturer is enthusiastic, but the exam was overly difficult'']), these opposing temporal flows collide at the adversative pivot (\textit{``nhưng''} [but]). Standard linear concatenation treats these representations as independent additive vectors, diluting the polarity shift. Conversely, the antisymmetric derivative in Eq.~(\ref{eq:hirota_continuous}) models the relative spatial-temporal rate of change between opposing flows, providing an ideal mathematical inductive bias for capturing constructive reinforcement and destructive sentiment collisions.
+
+\subsection{Discrete Neural Parameterization}\label{subsec:hirota_discrete}
+To incorporate the continuous Hirota differential operator into discrete neural network architectures, we parameterize the differential and multiplicative interactions using learnable projection weights. Let $\mathbf{f}_t \in \mathbb{R}^H$ and $\mathbf{g}_t \in \mathbb{R}^H$ denote the forward and backward recurrent representations at sequence position $t \in \{1, \dots, T\}$, where $H$ denotes the hidden state dimensionality. We formulate the \textit{HirotaBilinearFusion} module via four complementary interaction channels:
+
+\begin{enumerate}
+  \item \textbf{Antisymmetric Differential Term ($\mathbf{z}_{\text{diff}}$):}
+  We discretize the continuous derivative $(\partial_x f) g - f (\partial_x g)$ by parameterizing discrete directional directional derivatives via learnable linear transformation matrices $\mathbf{W}_1, \mathbf{W}_2 \in \mathbb{R}^{H \times H}$:
+  \begin{equation}
+  \mathbf{z}_{\text{diff}} = (\mathbf{W}_1 \mathbf{f}_t) \odot \mathbf{g}_t - \mathbf{f}_t \odot (\mathbf{W}_2 \mathbf{g}_t) \in \mathbb{R}^H,
+  \label{eq:z_diff}
+  \end{equation}
+  where $\odot$ denotes the element-wise Hadamard product. The term $(\mathbf{W}_1 \mathbf{f}_t) \odot \mathbf{g}_t$ captures forward directional contextual drift modulated by backward perspective, whereas $\mathbf{f}_t \odot (\mathbf{W}_2 \mathbf{g}_t)$ computes backward contextual drift modulated by forward perspective. Their difference creates an antisymmetric interaction channel that isolates sharp gradient divergences and destructive clause negation.
+
+  \item \textbf{Symmetric Multiplicative Term ($\mathbf{z}_{\text{mult}}$):}
+  To capture second-order semantic correlations where forward and backward contexts mutually reinforce each other (constructive interference), we introduce a parameterized symmetric bilinear term:
+  \begin{equation}
+  \mathbf{z}_{\text{mult}} = (\mathbf{W}_m^f \mathbf{f}_t) \odot (\mathbf{W}_m^g \mathbf{g}_t) \in \mathbb{R}^H,
+  \label{eq:z_mult}
+  \end{equation}
+  where $\mathbf{W}_m^f, \mathbf{W}_m^g \in \mathbb{R}^{H \times H}$ are learnable projection matrices. This term functions analogously to low-rank Hadamard bilinear pooling~\cite{kim2017hadamard}, capturing joint polarity alignment.
+
+  \item \textbf{Linear Skip Term ($\mathbf{z}_{\text{skip}}$):}
+  To ensure stable gradient propagation throughout training and preserve first-order contextual representations, we incorporate an unconstrained concatenative skip connection:
+  \begin{equation}
+  \mathbf{z}_{\text{skip}} = [\mathbf{f}_t \,\|\, \mathbf{g}_t] \in \mathbb{R}^{2H},
+  \label{eq:z_skip}
+  \end{equation}
+  where $[\,\cdot\,\|\,\cdot\,]$ represents vector concatenation.
+
+  \item \textbf{Non-linear Fusion Projection ($\mathbf{h}_{\text{fused}}$):}
+  The three interaction representations are concatenated into a composite representation $\mathbf{z}_{\text{comp}} = [\mathbf{z}_{\text{diff}} \,\|\, \mathbf{z}_{\text{mult}} \,\|\, \mathbf{z}_{\text{skip}}] \in \mathbb{R}^{4H}$ and projected into the target hidden space $\mathbb{R}^H$:
+  \begin{equation}
+  \mathbf{h}_{\text{fused}} = \text{Dropout}\left(\text{GELU}\left(\text{LayerNorm}\left(\mathbf{W}_{\text{proj}} [\mathbf{z}_{\text{diff}} \,\|\, \mathbf{z}_{\text{mult}} \,\|\, \mathbf{z}_{\text{skip}}] + \mathbf{b}\right)\right)\right),
+  \label{eq:h_fused}
+  \end{equation}
+  where $\mathbf{W}_{\text{proj}} \in \mathbb{R}^{H \times 4H}$ is a learnable projection matrix, $\mathbf{b} \in \mathbb{R}^H$ is a bias vector, $\text{LayerNorm}(\cdot)$ stabilizes internal activation scales, and $\text{GELU}(\cdot)$ provides smooth non-linear gating.
+\end{enumerate}
+
+\subsection{Dual Architectural Paradigms: Base vs. Proposed}\label{subsec:hirota_dual_arch}
+We investigate two structural paradigms for deploying the discrete Hirota bilinear fusion operator within sequential classification: a sequence-level variant, \textit{Hirota-BiNN (Base)}, and a fine-grained token-level variant, \textit{Hirota-BiNN (Proposed)}.
+
+\noindent\textbf{Encoder Backbone:} Given an input token index sequence $\mathbf{x} = (x_1, \dots, x_T) \in \mathcal{V}^T$, an embedding lookup matrix $\mathbf{E} \in \mathbb{R}^{|\mathcal{V}| \times D}$ maps each token into a dense vector $\mathbf{e}_t = \mathbf{E}_{x_t} \in \mathbb{R}^D$, followed by embedding dropout. A bidirectional Long Short-Term Memory (BiLSTM) network~\cite{hochreiter1997long} with hidden dimension $H$ processes the embedded sequence:
+\begin{equation}
+\vec{\mathbf{h}}_t = \overrightarrow{\text{LSTM}}(\mathbf{e}_t, \vec{\mathbf{h}}_{t-1}), \quad \overleftarrow{\mathbf{h}}_t = \overleftarrow{\text{LSTM}}(\mathbf{e}_t, \overleftarrow{\mathbf{h}}_{t+1}).
+\end{equation}
+To prevent the reverse LSTM from propagating activations across trailing padding tokens, sequences are packaged via dynamic length-aware packed representations.
+
+\noindent\textbf{Hirota-BiNN (Base): Sequence-Level Fusion:} In the baseline formulation, the directional recurrent sequences are first globally aggregated across valid sequence tokens $t \in \{1, \dots, L\}$ via masked mean-pooling:
+\begin{equation}
+\mathbf{f}_{\text{seq}} = \frac{1}{L}\sum_{t=1}^L \vec{\mathbf{h}}_t, \quad \mathbf{g}_{\text{seq}} = \frac{1}{L}\sum_{t=1}^L \overleftarrow{\mathbf{h}}_t \in \mathbb{R}^H.
+\end{equation}
+A single sequence-level Hirota fusion is subsequently evaluated on these pooled representations:
+\begin{equation}
+\mathbf{h}_{\text{base}} = \text{HirotaBilinearFusion}(\mathbf{f}_{\text{seq}}, \mathbf{g}_{\text{seq}}) \in \mathbb{R}^H,
+\end{equation}
+which is directly mapped to sentiment prediction logits via a linear classification layer $\hat{\mathbf{y}} = \mathbf{W}_{\text{cls}} \mathbf{h}_{\text{base}} + \mathbf{b}_{\text{cls}} \in \mathbb{R}^C$.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.98\linewidth]{figures/exports/hirota_binn_architecture.pdf}
+  \caption{Architecture of the proposed Hirota Bilinear Neural Network (Hirota-BiNN) with token-level Hirota bilinear fusion and length-aware self-attentive pooling. Input tokens are embedded and processed by a bidirectional LSTM backbone; token-level forward and backward flows interact via antisymmetric differential ($\mathbf{z}_{\text{diff}}$), symmetric multiplicative ($\mathbf{z}_{\text{mult}}$), and skip ($\mathbf{z}_{\text{skip}}$) channels before length-aware self-attentive pooling and final 3-class sentiment prediction.}
+  \label{fig:hirota_binn_arch}
+\end{figure}
+
+\noindent\textbf{Hirota-BiNN (Proposed): Token-Level Fusion with Length-Aware Self-Attentive Pooling:} Although \textit{Hirota-BiNN (Base)} captures global non-linear interaction, early pooling collapses temporal token dynamics prior to bilinear fusion, potentially averaging out localized sentiment reversals. To address this limitation, \textit{Hirota-BiNN (Proposed)} computes the discrete Hirota bilinear fusion point-wise at every sequence timestep $t \in \{1, \dots, T\}$:
+\begin{equation}
+\mathbf{Z}_t = \text{HirotaBilinearFusion}(\vec{\mathbf{h}}_t, \overleftarrow{\mathbf{h}}_t) \in \mathbb{R}^H,
+\label{eq:token_fusion}
+\end{equation}
+yielding a temporal interaction sequence $\mathbf{Z} \in \mathbb{R}^{T \times H}$, as illustrated in Figure~\ref{fig:hirota_binn_arch}.
+
+To compress the variable-length sequence $\mathbf{Z}$ into a fixed-dimensional document embedding without attenuating localized sentiment cues, we design a \textit{Length-Aware Self-Attentive Pooling} mechanism. We compute scalar token alignment scores via an attention projection parameter $\mathbf{w}_a \in \mathbb{R}^H$:
+\begin{equation}
+s_t = \begin{cases}
+\mathbf{w}_a^T \mathbf{Z}_t, & \text{if } t \le L, \\
+-\infty, & \text{if } t > L,
+\end{cases}
+\label{eq:attn_scores}
+\end{equation}
+where $L$ is the true non-padded length of the sequence. Normalizing across valid timesteps yields attention weights $\alpha_t$:
+\begin{equation}
+\alpha_t = \frac{\exp(s_t)}{\sum_{j=1}^T \exp(s_j)}.
+\label{eq:attn_weights}
+\end{equation}
+By setting the scores of padded positions ($t > L$) to $-\infty$, the softmax operation strictly restricts attention probability mass to legitimate tokens. The final sequence context vector $\mathbf{c} \in \mathbb{R}^H$ is computed as the convex combination:
+\begin{equation}
+\mathbf{c} = \sum_{t=1}^T \alpha_t \mathbf{Z}_t \in \mathbb{R}^H.
+\label{eq:context_vector}
+\end{equation}
+Finally, the context vector $\mathbf{c}$ is fed into the sentiment classification head:
+\begin{equation}
+\hat{\mathbf{y}} = \mathbf{W}_{\text{cls}} \mathbf{c} + \mathbf{b}_{\text{cls}} \in \mathbb{R}^C,
+\label{eq:classifier_head}
+\end{equation}
+where $\mathbf{W}_{\text{cls}} \in \mathbb{R}^{C \times H}$, $\mathbf{b}_{\text{cls}} \in \mathbb{R}^C$, and $C = 3$ corresponding to Negative, Neutral, and Positive sentiment classes.
+
+\subsection{Computational Complexity and Efficiency}\label{subsec:hirota_complexity}
+The architectural efficiency of \textit{Hirota-BiNN (Proposed)} offers substantial computational advantages over both standard multi-layer Transformers and unconstrained tensor bilinear models:
+
+\begin{itemize}
+  \item \textbf{Linear Sequence Scaling:} For sequence length $T$ and hidden dimension $H$, standard Transformer architectures~\cite{vaswani2017attention} compute all-to-all pairwise dot-product attention matrices, scaling with quadratic time and memory complexity $\mathcal{O}(T^2 \cdot H)$. In contrast, each component in Hirota-BiNN exhibits strictly linear time complexity in sequence length $T$:
+  \begin{equation}
+  \begin{aligned}
+  \mathcal{O}_{\text{total}} &= \underbrace{\mathcal{O}(T \cdot H^2)}_{\text{BiLSTM}} + \underbrace{\mathcal{O}(T \cdot H^2)}_{\text{Hirota Projections}} + \underbrace{\mathcal{O}(T \cdot H)}_{\text{Hadamard Operations}} + \underbrace{\mathcal{O}(T \cdot H)}_{\text{Attentive Pooling}} \\
+  &= \mathcal{O}(T \cdot H^2).
+  \end{aligned}
+  \end{equation}
+  This linear sequence scaling avoids quadratic memory expansion, enabling predictable memory utilization during batch processing.
+  
+  \item \textbf{Compact Edge Footprint:} The total trainable parameter count of \textit{Hirota-BiNN (Proposed)} is exactly 592,771 parameters, decomposed into:
+  \begin{itemize}
+    \item Embedding matrix: 196,608 parameters ($1,536 \times 128$),
+    \item BiLSTM encoder: 263,168 parameters ($2 \times 4 \times (128^2 + 128^2 + 128)$),
+    \item Hirota Bilinear Fusion: 131,456 parameters ($\mathbf{W}_1, \mathbf{W}_2, \mathbf{W}_m^f, \mathbf{W}_m^g: 4 \times 128^2$; $\mathbf{W}_{\text{proj}}: 128 \times 512 + 128$; LayerNorm: $256$),
+    \item Self-attentive pooling: 128 parameters ($\mathbf{w}_a \in \mathbb{R}^{128}$),
+    \item Classifier head: 387 parameters ($128 \times 3 + 3$).
+  \end{itemize}
+  The difference between \textit{Hirota-BiNN (Proposed)} (592,771 params) and \textit{Hirota-BiNN (Base)} (592,643 params) is precisely the 128 parameters of the attentive pooling vector $\mathbf{w}_a$.
+  
+  \item \textbf{Ultra-Low Inference Latency:} Weighing approximately 2.3~MB in 32-bit floating-point precision, the entire model fits comfortably into CPU L3 cache. On standard commodity CPU hardware without GPU acceleration, \textit{Hirota-BiNN (Proposed)} achieves an inference latency of just 0.07~ms per sample (processing 14,177 samples/second), satisfying the strict real-time requirements of institutional feedback processing.
+\end{itemize}
