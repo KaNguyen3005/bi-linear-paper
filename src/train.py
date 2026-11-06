@@ -77,7 +77,8 @@ def run_training(
     lr: float = 1e-3,
     device: str = "auto",
     dry_run: bool = False,
-    use_class_weights: bool = True
+    use_class_weights: bool = True,
+    use_balanced_sampler: bool = True
 ) -> Dict[str, Any]:
     dev = get_device(device)
     output_dir = Path(output_dir)
@@ -106,7 +107,15 @@ def run_training(
         val_records = raw_data["val"]
         test_records = raw_data["test"]
 
-    train_loader = create_dataloader(train_records, vocab, batch_size=batch_size, shuffle=True)
+    train_loader = create_dataloader(
+        train_records,
+        vocab,
+        batch_size=batch_size,
+        shuffle=True,
+        use_balanced_sampler=use_balanced_sampler
+    )
+    if use_balanced_sampler:
+        print(f"[{model_name.upper()}] Enabled Balanced Mini-Batch Resampling (WeightedRandomSampler)")
     val_loader = create_dataloader(val_records, vocab, batch_size=batch_size, shuffle=False)
     test_loader = create_dataloader(test_records, vocab, batch_size=batch_size, shuffle=False)
 
@@ -159,6 +168,7 @@ def main():
     parser.add_argument("--device", type=str, default="auto", choices=["auto", "cuda", "cpu"], help="Computation device")
     parser.add_argument("--dry-run", action="store_true", help="Run 1 epoch over a tiny slice for smoke-testing")
     parser.add_argument("--no-class-weights", action="store_true", help="Disable balanced class weighting in Cross-Entropy loss")
+    parser.add_argument("--no-balanced-sampler", action="store_true", help="Disable balanced mini-batch resampling")
 
     args = parser.parse_args()
 
@@ -176,7 +186,8 @@ def main():
             lr=args.lr,
             device=args.device,
             dry_run=args.dry_run,
-            use_class_weights=not args.no_class_weights
+            use_class_weights=not args.no_class_weights,
+            use_balanced_sampler=not args.no_balanced_sampler
         )
 
 if __name__ == "__main__":

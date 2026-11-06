@@ -1,6 +1,7 @@
 import torch
-from torch.utils.data import Dataset, DataLoader
-from typing import Dict, List
+from torch.utils.data import Dataset, DataLoader, WeightedRandomSampler
+from collections import Counter
+from typing import Dict, List, Optional
 from src.data.preprocessor import tokenize
 from src.data.vocab import Vocabulary
 
@@ -45,9 +46,32 @@ def create_dataloader(
     vocab: Vocabulary,
     batch_size: int = 64,
     shuffle: bool = True,
-    max_len: int = 128
+    max_len: int = 128,
+    use_balanced_sampler: bool = False
 ) -> DataLoader:
+    """
+    Creates a PyTorch DataLoader with dynamic padding.
+    If use_balanced_sampler=True, samples batches with balanced class proportions
+    using WeightedRandomSampler (ideal for training with imbalanced classes).
+    """
     dataset = UITVSFCDataset(records, vocab, max_len=max_len)
+
+    if use_balanced_sampler and len(records) > 0:
+        counts = Counter(item["sentiment"] for item in records)
+        class_weights = {c: 1.0 / max(cnt, 1) for c, cnt in counts.items()}
+        sample_weights = [class_weights[item["sentiment"]] for item in records]
+        sampler = WeightedRandomSampler(
+            weights=torch.tensor(sample_weights, dtype=torch.double),
+            num_samples=len(records),
+            replacement=True
+        )
+        return DataLoader(
+            dataset,
+            batch_size=batch_size,
+            sampler=sampler,
+            collate_fn=lambda b: collate_batch(b, pad_idx=vocab.pad_idx)
+        )
+
     return DataLoader(
         dataset,
         batch_size=batch_size,
