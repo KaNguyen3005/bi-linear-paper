@@ -55,9 +55,9 @@ def generate_consolidated_summary(results_dir: Path) -> Tuple[pd.DataFrame, str]
         r"\centering",
         r"\caption{Empirical Comparison on UIT-VSFC Benchmark (50 Epochs, Adam $\eta=10^{-3}$)}",
         r"\label{tab:comparative_results}",
-        r"\begin{tabular}{lcccccc}",
+        r"\begin{tabular}{lcccccccc}",
         r"\toprule",
-        r"\textbf{Model} & \textbf{Acc (\%)} & \textbf{Macro-F1 (\%)} & \textbf{Latency (ms)} & \textbf{Throughput} & \textbf{Train Time (s)} & \textbf{Params} \\",
+        r"\textbf{Model} & \textbf{Acc (\%)} & \textbf{Macro-P (\%)} & \textbf{Macro-R (\%)} & \textbf{Macro-F1 (\%)} & \textbf{Latency (ms)} & \textbf{Throughput (seq/s)} & \textbf{Train Time (s)} & \textbf{Params} \\",
         r"\midrule"
     ]
     for _, r in df.iterrows():
@@ -67,6 +67,8 @@ def generate_consolidated_summary(results_dir: Path) -> Tuple[pd.DataFrame, str]
         line = (
             f"{prefix}{r['Model']}{suffix} & "
             f"{r['Accuracy (%)']:.2f} & "
+            f"{r['Macro-Precision (%)']:.2f} & "
+            f"{r['Macro-Recall (%)']:.2f} & "
             f"{r['Macro-F1 (%)']:.2f} & "
             f"{r['Latency (ms)']:.2f} & "
             f"{r['Throughput (samples/s)']:.1f} & "
