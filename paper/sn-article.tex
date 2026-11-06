@@ -19,7 +19,7 @@
 \usepackage{microtype}
 
 \theoremstyle{thmstyleone}%
-\newtheorem{theorem}{Theorem}%  meant for continuous numbers
+\newtheorem{theorem}{Theorem}%
 \newtheorem{lemma}{Lemma}
 \newtheorem{proposition}[theorem]{Proposition}% 
 
@@ -38,14 +38,14 @@
 
 \author*[1]{\fnm{Nguyen} \sur{Minh Tuan}}\email{minhtuan@ptit.edu.vn}
 
-\affil*[1]{\orgdiv{Faculty of Information Technology}, \orgname{Posts and Telecommunications Institute of Technology}, \orgaddress{\street{11 Nguyen Dinh Chieu}, \city{Ho Chi Minh city}, \country{Viet Nam}}}
+\affil*[1]{\orgname{Posts and Telecommunications Institute of Technology}, \city{Ho Chi Minh City}, \country{Vietnam}}
 
-\abstract{Automated sentiment analysis of student feedback in Vietnamese higher education (UIT-VSFC) is vital for objective pedagogical evaluation and institutional quality assurance. However, standard bidirectional recurrent neural networks (BiRNNs) combine forward and backward contextual flows via linear concatenation or element-wise addition, which fails to capture non-linear, destructive or constructive token collisions (e.g., contrastive and sarcastic negation). To resolve this fundamental limitation, we propose the \textbf{Hirota Bilinear Neural Network (Hirota-BiNN)}, which adapts Hirota's bilinear differential operator from soliton wave theory into neural sequence modeling. We introduce both a sequence-level variant, \textit{Hirota-BiNN (Base)}, and a fine-grained token-level variant equipped with length-aware self-attentive pooling, \textit{Hirota-BiNN (Proposed)}. On the UIT-VSFC benchmark, \textit{Hirota-BiNN (Proposed)} achieves state-of-the-art performance with 90.46\% Accuracy and 76.32\% Macro-F1 (surpassing LSTM by +0.69\% and Transformer by +1.74\%), while maintaining an ultra-low inference latency of just 0.07~ms and a compact edge footprint of 592k parameters.}
+\abstract{Automated sentiment analysis of Vietnamese student feedback is essential for objective pedagogical evaluation and quality assurance. However, standard bidirectional recurrent neural networks (BiRNNs) combine forward and backward states via linear concatenation or addition, failing to capture non-linear, destructive or constructive token collisions. We propose the \textbf{Hirota Bilinear Neural Network (Hirota-BiNN)}, adapting Hirota's bilinear differential operator from soliton wave physics into discrete neural sequence modeling. We present sequence-level \textit{Hirota-BiNN (Base)} and token-level attentive \textit{Hirota-BiNN (Proposed)}. On UIT-VSFC, \textit{Hirota-BiNN (Proposed)} achieves state-of-the-art results with 90.46\% Accuracy and 76.32\% Macro-F1 (+0.69\% over LSTM, +1.74\% over Transformer), operating at 0.07~ms CPU latency with only 592k parameters.}
 
-\keywords{Bilinear Neural Networks, Hirota Operator, Educational Sentiment Analysis, Low-Resource NLP, Student Feedback}
+\keywords{Bilinear Neural Networks, Hirota Operator, Educational Sentiment Analysis, Low-Resource NLP}
 
 \maketitle
-\vspace*{-15pt}
+\vspace*{-46pt}
 
 \input{sections/01_introduction.tex}
 \input{sections/02_related_work.tex}
@@ -53,6 +53,10 @@
 \input{sections/04_experiments.tex}
 \input{sections/05_conclusion.tex}
 
+\def\bibfont{\scriptsize}
+\setlength{\bibsep}{0pt plus 0.1pt}
+\def\doiurl#1{}
+\def\burl#1{}
 \bibliography{references}
 
 \end{document}
