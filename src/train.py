@@ -78,7 +78,7 @@ def run_training(
     device: str = "auto",
     dry_run: bool = False,
     use_class_weights: bool = True,
-    use_balanced_sampler: bool = True
+    use_balanced_sampler: bool = False
 ) -> Dict[str, Any]:
     dev = get_device(device)
     output_dir = Path(output_dir)
@@ -168,7 +168,7 @@ def main():
     parser.add_argument("--device", type=str, default="auto", choices=["auto", "cuda", "cpu"], help="Computation device")
     parser.add_argument("--dry-run", action="store_true", help="Run 1 epoch over a tiny slice for smoke-testing")
     parser.add_argument("--no-class-weights", action="store_true", help="Disable balanced class weighting in Cross-Entropy loss")
-    parser.add_argument("--no-balanced-sampler", action="store_true", help="Disable balanced mini-batch resampling")
+    parser.add_argument("--use-balanced-sampler", action="store_true", help="Enable balanced mini-batch resampling (WeightedRandomSampler)")
 
     args = parser.parse_args()
 
@@ -187,7 +187,7 @@ def main():
             device=args.device,
             dry_run=args.dry_run,
             use_class_weights=not args.no_class_weights,
-            use_balanced_sampler=not args.no_balanced_sampler
+            use_balanced_sampler=args.use_balanced_sampler
         )
 
 if __name__ == "__main__":
