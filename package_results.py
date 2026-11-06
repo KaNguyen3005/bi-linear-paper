@@ -6,7 +6,8 @@ from typing import List, Tuple
 import pandas as pd
 
 DISPLAY_NAMES = {
-    "hirota": "Hirota-BiNN (Ours)",
+    "hirota": "Hirota-BiNN (v1 Base)",
+    "hirota_v2": "Hirota-BiNN v2 (Attentive)",
     "rnn": "SimpleRNN",
     "lstm": "LSTM",
     "transformer": "Transformer"

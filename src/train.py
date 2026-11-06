@@ -14,6 +14,7 @@ import torch
 import torch.nn as nn
 from src.models import (
     HirotaBiNN,
+    HirotaBiNNv2,
     SimpleRNNClassifier,
     LSTMClassifier,
     TransformerClassifier
@@ -26,6 +27,7 @@ from src.training.trainer import ModelTrainer
 
 MODEL_REGISTRY = {
     "hirota": HirotaBiNN,
+    "hirota_v2": HirotaBiNNv2,
     "rnn": SimpleRNNClassifier,
     "lstm": LSTMClassifier,
     "transformer": TransformerClassifier,
@@ -147,7 +149,7 @@ def run_training(
 
 def main():
     parser = argparse.ArgumentParser(description="UIT-VSFC Sentiment Training & Evaluation Engine")
-    parser.add_argument("--model", type=str, default="hirota", choices=["hirota", "rnn", "lstm", "transformer", "all"], help="Model to train")
+    parser.add_argument("--model", type=str, default="hirota", choices=["hirota", "hirota_v2", "rnn", "lstm", "transformer", "all"], help="Model to train")
     parser.add_argument("--epochs", type=int, default=50, help="Training epochs")
     parser.add_argument("--batch-size", type=int, default=64, help="Batch size")
     parser.add_argument("--lr", type=float, default=1e-3, help="Learning rate")
