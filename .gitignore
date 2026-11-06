@@ -16,9 +16,9 @@ ENV/
 .superpowers/
 
 # Project Data & Checkpoints
-data/
-results/
-checkpoints/
+/data/
+/results/
+/checkpoints/
 *.tar.gz
 *.pt
 
