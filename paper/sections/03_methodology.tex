@@ -7,10 +7,10 @@ D_x(f \cdot g) &= \left.\left(\frac{\partial}{\partial x} - \frac{\partial}{\par
 &= \left(\frac{\partial f}{\partial x}\right) g - f \left(\frac{\partial g}{\partial x}\right).
 \label{eq:hirota_continuous}
 \end{align}
-In soliton physics, solitary wave packets collide non-linearly, undergoing localized differential interference while preserving their waveforms~\cite{hirota1971exact}. In bidirectional NLP sequence modeling, forward ($\vec{\mathbf{h}}$) and backward ($\overleftarrow{\mathbf{h}}$) recurrent flows collide similarly at adversative conjunctions (e.g., \textit{``nhưng''} [but]). Rather than additive concatenation, the antisymmetric derivative in Eq.~(\ref{eq:hirota_continuous}) captures relative spatial-temporal change rates, providing an ideal inductive bias for destructive and constructive contextual collisions.
+In soliton physics, solitary wave packets collide non-linearly, undergoing localized differential interference while preserving their waveforms~\cite{hirota1971exact}. In bidirectional sequence modeling, forward ($\vec{\mathbf{h}}$) and backward ($\overleftarrow{\mathbf{h}}$) recurrent flows collide similarly at adversative conjunctions (e.g., ``nhưng'' [but]). Rather than additive concatenation, the antisymmetric derivative in Eq.~(\ref{eq:hirota_continuous}) captures relative spatial-temporal change rates, providing an inductive bias for destructive and constructive contextual collisions.
 
 \subsection{Discrete Neural Parameterization}\label{subsec:hirota_discrete}
-Let $\mathbf{f}_t, \mathbf{g}_t \in \mathbb{R}^H$ denote forward and backward representations at sequence position $t \in \{1, \dots, T\}$. We parameterize the \textit{HirotaBilinearFusion} module through three complementary interaction terms:
+Let $\mathbf{f}_t, \mathbf{g}_t \in \mathbb{R}^H$ denote forward and backward representations at sequence position $t \in \{1, \dots, T\}$. We parameterize the HirotaBilinearFusion module through three complementary interaction terms:
 \begin{align}
 \mathbf{z}_{\text{diff}} &= (\mathbf{W}_1 \mathbf{f}_t) \odot \mathbf{g}_t - \mathbf{f}_t \odot (\mathbf{W}_2 \mathbf{g}_t), \label{eq:z_diff} \\
 \mathbf{z}_{\text{mult}} &= (\mathbf{W}_m^f \mathbf{f}_t) \odot (\mathbf{W}_m^g \mathbf{g}_t), \label{eq:z_mult} \\
@@ -23,7 +23,7 @@ In this parameterization, the antisymmetric differential term $\mathbf{z}_{\text
 \mathbf{h}_{\text{fused}} = \text{Dropout}(\text{GELU}(\text{LN}(\mathbf{W}_{\text{proj}} \mathbf{z}_{\text{comp}} + \mathbf{b}))),
 \label{eq:h_fused}
 \end{equation}
-where $\mathbf{W}_{\text{proj}} \in \mathbb{R}^{H \times 4H}$, $\mathbf{b} \in \mathbb{R}^H$, and $\text{LN}(\cdot)$ denotes Layer Normalization. The non-linear projection in Eq.~(\ref{eq:h_fused}) ensures smooth gradient propagation and robust regularization across both interaction channels.
+where $\mathbf{W}_{\text{proj}} \in \mathbb{R}^{H \times 4H}$, $\mathbf{b} \in \mathbb{R}^H$, and $\text{LN}(\cdot)$ denotes Layer Normalization. The non-linear projection in Eq.~(\ref{eq:h_fused}) ensures smooth gradient propagation and regularization across both interaction channels.
 
 \subsection{Dual Architectural Paradigms: Base vs. Proposed}\label{subsec:hirota_dual_arch}
 An embedding matrix $\mathbf{E} \in \mathbb{R}^{|\mathcal{V}| \times D}$ maps token indices $\mathbf{x} = (x_1, \dots, x_T)$ to dense vectors $\mathbf{e}_t \in \mathbb{R}^D$, processed by a bidirectional LSTM: $\vec{\mathbf{h}}_t = \overrightarrow{\text{LSTM}}(\mathbf{e}_t, \vec{\mathbf{h}}_{t-1})$ and $\overleftarrow{\mathbf{h}}_t = \overleftarrow{\text{LSTM}}(\mathbf{e}_t, \overleftarrow{\mathbf{h}}_{t+1})$. Based on where the Hirota fusion operator is positioned, we formulate two distinct deployment paradigms:
@@ -41,7 +41,7 @@ A single sequence-level Hirota fusion is applied to the pooled representations:
 yielding sentiment classification logits through linear head $\hat{\mathbf{y}} = \mathbf{W}_{\text{cls}} \mathbf{h}_{\text{base}} + \mathbf{b}_{\text{cls}} \in \mathbb{R}^3$.
 
 \noindent\textbf{Hirota-BiNN (Proposed): Token-Level Fusion with Attentive Pooling:}
-To retain localized sentiment dynamics, \textit{Hirota-BiNN (Proposed)} evaluates the Hirota bilinear fusion operator point-wise at every sequence timestep $t \in \{1, \dots, T\}$:
+To retain localized sentiment dynamics, Hirota-BiNN (Proposed) evaluates the Hirota bilinear fusion operator point-wise at every sequence timestep $t \in \{1, \dots, T\}$:
 \begin{equation}
 \mathbf{Z}_t = \text{HirotaBilinearFusion}(\vec{\mathbf{h}}_t, \overleftarrow{\mathbf{h}}_t) \in \mathbb{R}^H.
 \label{eq:token_fusion}
@@ -54,4 +54,4 @@ s_t &= \begin{cases} \mathbf{w}_a^T \mathbf{Z}_t, & t \le L \\ -\infty, & t > L 
 where $\mathbf{w}_a \in \mathbb{R}^H$ is a learnable attention projection vector. In Eq.~(\ref{eq:attn_weights}), padding tokens ($t > L$) are strictly masked to $-\infty$, guaranteeing that the normalized weights $\alpha_t$ exclusively aggregate genuine feedback tokens. Final sentiment logits $\hat{\mathbf{y}}$ in Eq.~(\ref{eq:attn_pooling}) are directly passed to categorical cross-entropy optimization.
 
 \subsection{Computational Complexity and Efficiency}\label{subsec:hirota_complexity}
-\textit{Hirota-BiNN (Proposed)} exhibits linear time complexity in sequence length $T$: $\mathcal{O}_{\text{total}} = \mathcal{O}(T \cdot H^2)$, contrasting with the quadratic scaling $\mathcal{O}(T^2 \cdot H)$ of Transformers~\cite{vaswani2017attention}. Total parameter count is 592,771 (Proposed) versus 592,643 (Base)---differing solely by the 128 scalar weights of $\mathbf{w}_a$ in Eq.~(\ref{eq:attn_weights}). Weighing only 2.3~MB, the model executes on commodity CPUs at 0.07~ms latency (14,177 samples/s), ideally suited for edge educational portals.
+Hirota-BiNN (Proposed) exhibits linear time complexity in sequence length $T$: $\mathcal{O}_{\text{total}} = \mathcal{O}(T \cdot H^2)$, contrasting with the quadratic scaling $\mathcal{O}(T^2 \cdot H)$ of Transformers~\cite{vaswani2017attention}. Total parameter count is 592,771 (Proposed) versus 592,643 (Base)---differing solely by the 128 scalar weights of $\mathbf{w}_a$ in Eq.~(\ref{eq:attn_weights}). Weighing only 2.3~MB, the model executes on commodity CPUs at 0.07~ms latency (14,177 samples/s), ideally suited for edge educational portals.

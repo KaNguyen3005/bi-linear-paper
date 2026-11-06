@@ -1,5 +1,12 @@
 \section{Linguistic Analysis and Experimental Evaluation}\label{sec:experiments}
 
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/exports/loss_and_confusion_matrix.pdf}
+\caption{(a) Training and validation cross-entropy loss trajectories over 50 epochs comparing Hirota-BiNN (Proposed) against LSTM. (b) Confusion matrix for Hirota-BiNN (Proposed) on the UIT-VSFC test set across Negative, Neutral, and Positive classes.}
+\label{fig:loss_and_cm}
+\end{figure*}
+
 \begin{table*}[t]
 \centering
 \caption{Empirical Comparison on UIT-VSFC Benchmark (50 Epochs, Adam $\eta=10^{-3}$)}
@@ -9,7 +16,7 @@
 \toprule
 \textbf{Model} & \textbf{Acc (\%)} & \textbf{Macro-F1 (\%)} & \textbf{Latency (ms)} & \textbf{Throughput (seq/s)} & \textbf{Train Time (s)} & \textbf{Params} \\
 \midrule
-\textbf{Hirota-BiNN (Proposed)} & \textbf{90.46} & \textbf{76.32} & 0.07 & 14,177.1 & 203.4 & 592,771 \\
+Hirota-BiNN (Proposed) & 90.46 & 76.32 & 0.07 & 14,177.1 & 203.4 & 592,771 \\
 Hirota-BiNN (Base) & 89.26 & 75.91 & 0.07 & 14,158.1 & 195.9 & 592,643 \\
 LSTM & 90.30 & 75.63 & 0.06 & 15,829.2 & 187.6 & 461,571 \\
 SimpleRNN & 88.85 & 75.05 & 0.06 & 15,864.6 & 183.9 & 263,427 \\
@@ -21,14 +28,16 @@ Transformer & 88.53 & 74.58 & 0.04 & 24,606.0 & 152.8 & 593,795 \\
 
 \noindent\textbf{Corpus Distribution and Neutral Imbalance:} The UIT-VSFC benchmark~\cite{nguyen2018uit} comprises 16,175 course evaluation sentences partitioned into train (11,426; 70.6\%), validation (1,583; 9.8\%), and test sets (3,166; 19.6\%), labeled into Positive (54.5\%, 8,815), Negative (38.5\%, 6,227), and Neutral (7.0\%, 1,133). Due to acute neutral scarcity (7.0\%), we adopt unweighted Macro-F1: $\text{Macro-F1} = \frac{1}{C}\sum_{c=1}^C 2 P_c R_c / (P_c + R_c)$ ($C=3$).
 
-\noindent\textbf{Linguistic Phenomena in Vietnamese Student Discourse:} Syntactic audit of UIT-VSFC reveals three core challenges: (1)~\textit{Colloquial Teencode:} abbreviations (negation \textit{``ko''}/\textit{``k''}, auxiliaries \textit{``\dj{}c''}, nouns \textit{``sv''}) fragment lexical distributions; (2)~\textit{Pre-Verbal Negation Inversion:} particles such as \textit{``kh\^ong''} and \textit{``chưa''} invert descriptive polarity (e.g., \textit{``kh\^ong nhiệt t\`inh''}); (3)~\textit{Multi-Clause Contrastive Collisions:} praise prefaced to criticism via adversative markers (\textit{``nhưng''}, \textit{``tuy nhi\^en''}), e.g., \textit{``thầy dạy rất t\^am huyết nhưng b\`ai tập qu\'a nặng''} (dedicated lecturer, but heavy homework). Standard BiRNN concatenation $[\vec{\mathbf{h}}_t \,\|\, \overleftarrow{\mathbf{h}}_t]$ computes an additive average that dilutes negative pivots; our antisymmetric term $\mathbf{z}_{\text{diff}}$ in Eq.~(\ref{eq:z_diff}) explicitly resolves this directional collision.
+\noindent\textbf{Linguistic Phenomena in Vietnamese Student Discourse:} Syntactic audit of UIT-VSFC reveals three core challenges: (1)~Colloquial teencode: abbreviations (negation ``ko''/``k'', auxiliaries ``\dj{}c'', nouns ``sv'') fragment lexical distributions; (2)~Pre-verbal negation inversion: particles such as ``kh\^ong'' and ``chưa'' invert descriptive polarity (e.g., ``kh\^ong nhiệt t\`inh''); (3)~Multi-clause contrastive collisions: praise prefaced to criticism via adversative markers (``nhưng'', ``tuy nhi\^en''), e.g., ``thầy dạy rất t\^am huyết nhưng b\`ai tập qu\'a nặng'' (dedicated lecturer, but heavy homework). Standard BiRNN concatenation $[\vec{\mathbf{h}}_t \,\|\, \overleftarrow{\mathbf{h}}_t]$ computes an additive average that dilutes negative pivots; our antisymmetric term $\mathbf{z}_{\text{diff}}$ in Eq.~(\ref{eq:z_diff}) explicitly resolves this directional collision.
 
 \subsection{Experimental Setup and Baseline Architectures}\label{subsec:experimental_setup}
 Models are trained for 50 epochs via Adam ($\eta = 10^{-3}$, $\beta_1 = 0.9$, $\beta_2 = 0.999$, batch size 64, cross-entropy loss, gradient clipping 5.0). Hyperparameters: $|\mathcal{V}| = 1,536$, $T = 24$ ($>99\%$ coverage), embedding dropout 0.2, post-fusion dropout 0.1, embedding and hidden size $D = H = 128$. Baselines: SimpleRNN (263k params)~\cite{elman1990finding}; BiLSTM (462k params)~\cite{hochreiter1997long}; Transformer (594k params, 2 layers, 4 heads, $d_{\text{ff}}=256$)~\cite{vaswani2017attention}; Hirota-BiNN (Base) (593k params); and Hirota-BiNN (Proposed) (593k params).
 
 \subsection{Benchmark Results and Inductive Bias Analysis}\label{subsec:benchmark_results}
-As reported in Table~\ref{tab:comparative_results}, \textit{Hirota-BiNN (Proposed)} achieves state-of-the-art performance on UIT-VSFC with \textbf{90.46\% Accuracy} and \textbf{76.32\% Macro-F1} (78.53\% Precision, 74.85\% Recall), outperforming BiLSTM (+0.69\% F1) and Transformer (+1.74\% F1). Even without token attention, \textit{Hirota-BiNN (Base)} attains 75.91\% F1, surpassing SimpleRNN (75.05\%) and Transformer (74.58\%). Furthermore, \textit{Hirota-BiNN (Proposed)} delivers 0.07~ms CPU latency (14,177 seq/s) with 50-epoch training in 203.4~s, confirming edge deployment viability.
+As reported in Table~\ref{tab:comparative_results}, Hirota-BiNN (Proposed) achieves state-of-the-art performance on UIT-VSFC with 90.46\% accuracy and 76.32\% Macro-F1 (78.53\% Precision, 74.85\% Recall), outperforming BiLSTM (+0.69\% F1) and Transformer (+1.74\% F1). Even without token attention, Hirota-BiNN (Base) attains 75.91\% F1, surpassing SimpleRNN (75.05\%) and Transformer (74.58\%). Furthermore, Hirota-BiNN (Proposed) delivers 0.07~ms CPU latency (14,177 seq/s) with 50-epoch training in 203.4~s, confirming edge deployment viability.
 
-\noindent\textbf{Macro-F1 Progression and Localized Collisions:} Macro-F1 increases monotonically: SimpleRNN (75.05\%) $\to$ LSTM (75.63\%) $\to$ Base (75.91\%) $\to$ Proposed (76.32\%). In \textit{Hirota-BiNN (Base)}, premature mean-pooling smears localized polarity shifts into sequence averages. Conversely, \textit{Hirota-BiNN (Proposed)} executes pointwise fusion via Eq.~(\ref{eq:token_fusion}) at every token, preserving sharp collisions at adversative markers, while attention weights $\alpha_t$ in Eq.~(\ref{eq:attn_weights}) emphasize salient sentiment tokens and mask padding positions ($t > L$).
+\noindent\textbf{Loss Trajectories and Confusion Matrix Breakdown:} In Figure~\ref{fig:loss_and_cm}a, the training and validation loss curves illustrate that Hirota-BiNN (Proposed) converges stably over 50 epochs, maintaining tighter generalization bounds than the standard LSTM baseline. Furthermore, the test confusion matrix in Figure~\ref{fig:loss_and_cm}b reveals high class recalls on dominant sentiments: 93.6\% on Negative (1,319/1,409) and 93.2\% on Positive (1,482/1,590). Crucially, on the severe 7.0\% minority Neutral category, the model successfully identifies 63 instances, preventing the complete category collapse often observed in naive sequential models.
+
+\noindent\textbf{Macro-F1 Progression and Localized Collisions:} Macro-F1 increases monotonically: SimpleRNN (75.05\%) $\to$ LSTM (75.63\%) $\to$ Base (75.91\%) $\to$ Proposed (76.32\%). In Hirota-BiNN (Base), premature mean-pooling smears localized polarity shifts into sequence averages. Conversely, Hirota-BiNN (Proposed) executes pointwise fusion via Eq.~(\ref{eq:token_fusion}) at every token, preserving sharp collisions at adversative markers, while attention weights $\alpha_t$ in Eq.~(\ref{eq:attn_weights}) emphasize salient sentiment tokens and mask padding positions ($t > L$).
 
 \noindent\textbf{Inductive Bias vs. Transformers and Neutral Imbalance:} Despite matched capacity (593k params), Transformer attains only 74.58\% Macro-F1 due to self-attention dispersion over short colloquial sequences ($T \le 24$). Hirota-BiNN enforces a physics-grounded inductive bias via directional derivatives, where dual channels---symmetric $\mathbf{z}_{\text{mult}}$ (reinforcement) and antisymmetric $\mathbf{z}_{\text{diff}}$ (divergence)---accurately isolate scarce neutral samples (7.0\%) from true polarity collisions.
