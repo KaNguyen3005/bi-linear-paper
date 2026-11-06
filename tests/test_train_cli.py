@@ -22,18 +22,12 @@ def test_dry_run_execution(tmp_path: Path):
         epochs=1,
         batch_size=8,
         lr=1e-3,
-        weight_decay=1e-4,
-        label_smoothing=0.1,
-        patience=3,
-        early_stopping_metric="val_loss",
-        scheduler_type="cosine",
         device="cpu",
         dry_run=True,
         use_balanced_sampler=True
     )
     assert results is not None
     assert "test_metrics" in results
-    assert "early_stopped" in results
     assert (output_dir / "hirota_v2_results.json").exists()
 
 def test_balanced_dataloader_sampler():

@@ -75,11 +75,6 @@ def run_training(
     epochs: int = 50,
     batch_size: int = 64,
     lr: float = 1e-3,
-    weight_decay: float = 1e-4,
-    label_smoothing: float = 0.1,
-    patience: int = 5,
-    early_stopping_metric: str = "val_loss",
-    scheduler_type: str = "cosine",
     device: str = "auto",
     dry_run: bool = False,
     use_class_weights: bool = True,
@@ -125,13 +120,7 @@ def run_training(
     test_loader = create_dataloader(test_records, vocab, batch_size=batch_size, shuffle=False)
 
     model = build_model(model_name, vocab_size=len(vocab), pad_idx=vocab.pad_idx)
-    optimizer = torch.optim.Adam(model.parameters(), lr=lr, weight_decay=weight_decay)
-
-    lr_scheduler = None
-    if scheduler_type == "cosine" and epochs > 1:
-        lr_scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=epochs, eta_min=1e-5)
-    elif scheduler_type == "plateau":
-        lr_scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(optimizer, mode="min", factor=0.5, patience=2)
+    optimizer = torch.optim.Adam(model.parameters(), lr=lr)
 
     if use_class_weights:
         weights_dict = compute_class_weights(train_records, num_classes=3)
@@ -140,11 +129,11 @@ def run_training(
             dtype=torch.float32,
             device=dev
         )
-        criterion = nn.CrossEntropyLoss(weight=weights_tensor, label_smoothing=label_smoothing)
+        criterion = nn.CrossEntropyLoss(weight=weights_tensor)
         weights_str = ", ".join([f"Class {c}: {w:.3f}" for c, w in enumerate(weights_tensor.tolist())])
-        print(f"[{model_name.upper()}] Applied Balanced Class-Weighted Loss (label_smoothing={label_smoothing}) -> {weights_str}")
+        print(f"[{model_name.upper()}] Applied Balanced Class-Weighted Loss -> {weights_str}")
     else:
-        criterion = nn.CrossEntropyLoss(label_smoothing=label_smoothing)
+        criterion = nn.CrossEntropyLoss()
 
     trainer = ModelTrainer(
         model=model,
@@ -156,10 +145,7 @@ def run_training(
         criterion=criterion,
         device=dev,
         epochs=epochs,
-        checkpoint_dir=checkpoint_dir,
-        patience=patience,
-        early_stopping_metric=early_stopping_metric,
-        lr_scheduler=lr_scheduler
+        checkpoint_dir=checkpoint_dir
     )
 
     summary = trainer.fit()
@@ -180,11 +166,6 @@ def main():
     parser.add_argument("--output-dir", type=str, default="results", help="Directory for metric summaries")
     parser.add_argument("--checkpoint-dir", type=str, default="checkpoints", help="Directory for model checkpoints")
     parser.add_argument("--device", type=str, default="auto", choices=["auto", "cuda", "cpu"], help="Computation device")
-    parser.add_argument("--weight-decay", type=float, default=1e-4, help="L2 regularization / weight decay for Adam")
-    parser.add_argument("--label-smoothing", type=float, default=0.1, help="Label smoothing factor for CrossEntropyLoss")
-    parser.add_argument("--patience", type=int, default=5, help="Patience epochs for early stopping (0 to disable)")
-    parser.add_argument("--early-stopping-metric", type=str, default="val_loss", choices=["val_loss", "macro_f1"], help="Metric to monitor for early stopping")
-    parser.add_argument("--scheduler", type=str, default="cosine", choices=["cosine", "plateau", "none"], help="Learning rate scheduler")
     parser.add_argument("--dry-run", action="store_true", help="Run 1 epoch over a tiny slice for smoke-testing")
     parser.add_argument("--no-class-weights", action="store_true", help="Disable balanced class weighting in Cross-Entropy loss")
     parser.add_argument("--use-balanced-sampler", action="store_true", help="Enable balanced mini-batch resampling (WeightedRandomSampler)")
@@ -203,11 +184,6 @@ def main():
             epochs=args.epochs,
             batch_size=args.batch_size,
             lr=args.lr,
-            weight_decay=args.weight_decay,
-            label_smoothing=args.label_smoothing,
-            patience=args.patience,
-            early_stopping_metric=args.early_stopping_metric,
-            scheduler_type=args.scheduler,
             device=args.device,
             dry_run=args.dry_run,
             use_class_weights=not args.no_class_weights,

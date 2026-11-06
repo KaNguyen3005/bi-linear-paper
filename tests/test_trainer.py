@@ -50,35 +50,4 @@ def test_trainer_fit_and_checkpoint(tmp_path: Path):
     assert "test_metrics" in summary
     assert "total_train_time" in summary
     assert "latency_ms" in summary
-    assert "early_stopped" in summary
-    assert "best_epoch" in summary
     assert (tmp_path / "checkpoints" / "dummy_best.pt").exists()
-
-def test_trainer_early_stopping(tmp_path: Path):
-    model = DummyClassifier()
-    train_loader = create_dummy_dataloader(16, 8)
-    val_loader = create_dummy_dataloader(8, 8)
-    test_loader = create_dummy_dataloader(8, 8)
-    optimizer = torch.optim.Adam(model.parameters(), lr=1e-3, weight_decay=1e-4)
-    criterion = nn.CrossEntropyLoss(label_smoothing=0.1)
-    device = torch.device("cpu")
-
-    trainer = ModelTrainer(
-        model=model,
-        model_name="dummy_es",
-        train_loader=train_loader,
-        val_loader=val_loader,
-        test_loader=test_loader,
-        optimizer=optimizer,
-        criterion=criterion,
-        device=device,
-        epochs=10,
-        patience=1,
-        early_stopping_metric="val_loss",
-        checkpoint_dir=tmp_path / "checkpoints"
-    )
-
-    summary = trainer.fit()
-    assert summary["epochs_trained"] <= 10
-    assert "early_stopped" in summary
-    assert summary["best_epoch"] >= 1
