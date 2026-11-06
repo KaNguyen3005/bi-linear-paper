@@ -21,7 +21,7 @@ from src.models import (
 from src.data.vocab import Vocabulary
 from src.data.dataset import create_dataloader
 from src.data.download import load_or_download_uit_vsfc
-from src.data.pipeline import run_pipeline
+from src.data.pipeline import run_pipeline, compute_class_weights
 from src.training.trainer import ModelTrainer
 
 MODEL_REGISTRY = {
@@ -74,7 +74,8 @@ def run_training(
     batch_size: int = 64,
     lr: float = 1e-3,
     device: str = "auto",
-    dry_run: bool = False
+    dry_run: bool = False,
+    use_class_weights: bool = True
 ) -> Dict[str, Any]:
     dev = get_device(device)
     output_dir = Path(output_dir)
@@ -109,7 +110,19 @@ def run_training(
 
     model = build_model(model_name, vocab_size=len(vocab), pad_idx=vocab.pad_idx)
     optimizer = torch.optim.Adam(model.parameters(), lr=lr)
-    criterion = nn.CrossEntropyLoss()
+
+    if use_class_weights:
+        weights_dict = compute_class_weights(train_records, num_classes=3)
+        weights_tensor = torch.tensor(
+            [weights_dict["weights"][str(c)] for c in range(3)],
+            dtype=torch.float32,
+            device=dev
+        )
+        criterion = nn.CrossEntropyLoss(weight=weights_tensor)
+        weights_str = ", ".join([f"Class {c}: {w:.3f}" for c, w in enumerate(weights_tensor.tolist())])
+        print(f"[{model_name.upper()}] Applied Balanced Class-Weighted Loss -> {weights_str}")
+    else:
+        criterion = nn.CrossEntropyLoss()
 
     trainer = ModelTrainer(
         model=model,
@@ -143,6 +156,7 @@ def main():
     parser.add_argument("--checkpoint-dir", type=str, default="checkpoints", help="Directory for model checkpoints")
     parser.add_argument("--device", type=str, default="auto", choices=["auto", "cuda", "cpu"], help="Computation device")
     parser.add_argument("--dry-run", action="store_true", help="Run 1 epoch over a tiny slice for smoke-testing")
+    parser.add_argument("--no-class-weights", action="store_true", help="Disable balanced class weighting in Cross-Entropy loss")
 
     args = parser.parse_args()
 
@@ -159,7 +173,8 @@ def main():
             batch_size=args.batch_size,
             lr=args.lr,
             device=args.device,
-            dry_run=args.dry_run
+            dry_run=args.dry_run,
+            use_class_weights=not args.no_class_weights
         )
 
 if __name__ == "__main__":
