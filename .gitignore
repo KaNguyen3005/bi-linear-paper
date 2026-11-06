@@ -17,7 +17,9 @@ ENV/
 
 # Project Data & Checkpoints
 data/
-results/checkpoints/
+results/
+checkpoints/
+*.tar.gz
 *.pt
 
 # LaTeX Build Clutter
