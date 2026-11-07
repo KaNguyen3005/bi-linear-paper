@@ -1,6 +1,8 @@
 # src/train.py
 import sys
 from pathlib import Path
+import random
+import numpy as np
 
 # Ensure repo root is on sys.path
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -33,6 +35,15 @@ MODEL_REGISTRY = {
     "transformer": TransformerClassifier,
 }
 
+def set_seed(seed: int = 42):
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(seed)
+    torch.backends.cudnn.deterministic = True
+    torch.backends.cudnn.benchmark = False
+
 def get_device(device_arg: str) -> torch.device:
     if device_arg == "cuda" or (device_arg == "auto" and torch.cuda.is_available()):
         return torch.device("cuda")
@@ -45,7 +56,8 @@ def build_model(
     hidden_dim: int = 128,
     num_classes: int = 3,
     dropout: float = 0.3,
-    pad_idx: int = 0
+    pad_idx: int = 0,
+    ablation: str = "full"
 ) -> nn.Module:
     if model_name not in MODEL_REGISTRY:
         raise ValueError(f"Unknown model: {model_name}. Choices: {list(MODEL_REGISTRY.keys())}")
@@ -57,6 +69,16 @@ def build_model(
             num_classes=num_classes,
             dropout=dropout,
             pad_idx=pad_idx
+        )
+    if model_name == "hirota_v2":
+        return cls(
+            vocab_size=vocab_size,
+            embed_dim=embed_dim,
+            hidden_dim=hidden_dim,
+            num_classes=num_classes,
+            dropout=dropout,
+            pad_idx=pad_idx,
+            ablation=ablation
         )
     return cls(
         vocab_size=vocab_size,
@@ -76,10 +98,14 @@ def run_training(
     batch_size: int = 64,
     lr: float = 1e-3,
     device: str = "auto",
+    seed: int = 42,
+    ablation: str = "full",
+    run_name: Optional[str] = None,
     dry_run: bool = False,
     use_class_weights: bool = True,
     use_balanced_sampler: bool = False
 ) -> Dict[str, Any]:
+    set_seed(seed)
     dev = get_device(device)
     output_dir = Path(output_dir)
     checkpoint_dir = Path(checkpoint_dir)
@@ -119,7 +145,12 @@ def run_training(
     val_loader = create_dataloader(val_records, vocab, batch_size=batch_size, shuffle=False)
     test_loader = create_dataloader(test_records, vocab, batch_size=batch_size, shuffle=False)
 
-    model = build_model(model_name, vocab_size=len(vocab), pad_idx=vocab.pad_idx)
+    model = build_model(
+        model_name,
+        vocab_size=len(vocab),
+        pad_idx=vocab.pad_idx,
+        ablation=ablation
+    )
     optimizer = torch.optim.Adam(model.parameters(), lr=lr)
 
     if use_class_weights:
@@ -135,9 +166,11 @@ def run_training(
     else:
         criterion = nn.CrossEntropyLoss()
 
+    effective_name = run_name if run_name else model_name
+
     trainer = ModelTrainer(
         model=model,
-        model_name=model_name,
+        model_name=effective_name,
         train_loader=train_loader,
         val_loader=val_loader,
         test_loader=test_loader,
@@ -149,8 +182,11 @@ def run_training(
     )
 
     summary = trainer.fit()
+    summary["seed"] = seed
+    summary["ablation"] = ablation
+    summary["run_name"] = effective_name
 
-    result_file = output_dir / f"{model_name}_results.json"
+    result_file = output_dir / f"{effective_name}_results.json"
     with open(result_file, "w", encoding="utf-8") as f:
         json.dump(summary, f, indent=2)
 
@@ -158,10 +194,13 @@ def run_training(
 
 def main():
     parser = argparse.ArgumentParser(description="UIT-VSFC Sentiment Training & Evaluation Engine")
-    parser.add_argument("--model", type=str, default="hirota", choices=["hirota", "hirota_v2", "rnn", "lstm", "transformer", "all"], help="Model to train")
+    parser.add_argument("--model", type=str, default="hirota_v2", choices=["hirota", "hirota_v2", "rnn", "lstm", "transformer", "all"], help="Model to train")
     parser.add_argument("--epochs", type=int, default=50, help="Training epochs")
     parser.add_argument("--batch-size", type=int, default=64, help="Batch size")
     parser.add_argument("--lr", type=float, default=1e-3, help="Learning rate")
+    parser.add_argument("--seed", type=int, default=42, help="Random seed for reproducibility")
+    parser.add_argument("--ablation", type=str, default="full", choices=["full", "no_diff", "no_mult", "no_skip", "tied"], help="Ablation mode for HirotaBiNNv2")
+    parser.add_argument("--run-name", type=str, default=None, help="Custom identifier for saved results and checkpoints")
     parser.add_argument("--data-dir", type=str, default="data", help="Root data folder")
     parser.add_argument("--output-dir", type=str, default="results", help="Directory for metric summaries")
     parser.add_argument("--checkpoint-dir", type=str, default="checkpoints", help="Directory for model checkpoints")
@@ -175,7 +214,7 @@ def main():
     models_to_run = list(MODEL_REGISTRY.keys()) if args.model == "all" else [args.model]
 
     for m in models_to_run:
-        print(f"\n================ Running Training for: {m.upper()} ================")
+        print(f"\n================ Running Training for: {m.upper()} (Seed={args.seed}, Ablation={args.ablation}) ================")
         run_training(
             model_name=m,
             data_dir=Path(args.data_dir),
@@ -184,6 +223,9 @@ def main():
             epochs=args.epochs,
             batch_size=args.batch_size,
             lr=args.lr,
+            seed=args.seed,
+            ablation=args.ablation,
+            run_name=args.run_name,
             device=args.device,
             dry_run=args.dry_run,
             use_class_weights=not args.no_class_weights,

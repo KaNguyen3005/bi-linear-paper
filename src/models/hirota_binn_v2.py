@@ -1,7 +1,7 @@
 # src/models/hirota_binn_v2.py
 import torch
 import torch.nn as nn
-from typing import Optional
+from typing import Optional, Tuple, Union
 from src.models.hirota_layer import HirotaBilinearFusion
 
 class HirotaBiNNv2(nn.Module):
@@ -27,12 +27,31 @@ class HirotaBiNNv2(nn.Module):
         num_classes: int = 3,
         num_layers: int = 1,
         dropout: float = 0.3,
-        pad_idx: int = 0
+        pad_idx: int = 0,
+        ablation: str = "full"
     ):
         super().__init__()
         self.pad_idx = pad_idx
+        self.ablation = ablation
         self.embedding = nn.Embedding(vocab_size, embed_dim, padding_idx=pad_idx)
         self.embedding_dropout = nn.Dropout(dropout)
+
+        # Parse ablation configuration
+        use_diff = True
+        use_mult = True
+        use_skip = True
+        tied_weights = False
+
+        if ablation == "no_diff":
+            use_diff = False
+        elif ablation == "no_mult":
+            use_mult = False
+        elif ablation == "no_skip":
+            use_skip = False
+        elif ablation == "tied":
+            tied_weights = True
+        elif ablation != "full":
+            raise ValueError(f"Unknown ablation mode: {ablation}. Options: ['full', 'no_diff', 'no_mult', 'no_skip', 'tied']")
 
         # Bidirectional recurrent encoder
         self.rnn = nn.LSTM(
@@ -48,7 +67,11 @@ class HirotaBiNNv2(nn.Module):
         self.hirota_fusion = HirotaBilinearFusion(
             hidden_dim=hidden_dim,
             out_dim=hidden_dim,
-            dropout=dropout
+            dropout=dropout,
+            use_diff=use_diff,
+            use_mult=use_mult,
+            use_skip=use_skip,
+            tied_weights=tied_weights
         )
 
         # Self-Attentive Pooling Projection (128 parameters)
@@ -57,11 +80,17 @@ class HirotaBiNNv2(nn.Module):
         # Final sentiment classifier
         self.classifier = nn.Linear(hidden_dim, num_classes)
 
-    def forward(self, input_ids: torch.Tensor, lengths: Optional[torch.Tensor] = None) -> torch.Tensor:
+    def forward(
+        self,
+        input_ids: torch.Tensor,
+        lengths: Optional[torch.Tensor] = None,
+        return_attention: bool = False
+    ) -> Union[torch.Tensor, Tuple[torch.Tensor, torch.Tensor]]:
         """
         input_ids: [B, L]
         lengths: [B] optional actual sequence lengths
-        returns: logits [B, num_classes]
+        return_attention: whether to return attention weights alpha_t [B, L]
+        returns: logits [B, num_classes] or (logits, attn_weights)
         """
         embedded = self.embedding_dropout(self.embedding(input_ids))
 
@@ -108,4 +137,7 @@ class HirotaBiNNv2(nn.Module):
 
         # 3. Final sentiment prediction logits
         logits = self.classifier(context)  # [B, num_classes]
+
+        if return_attention:
+            return logits, attn_weights.squeeze(-1)
         return logits
