@@ -1,0 +1,65 @@
+\documentclass[conference]{IEEEtran}
+\usepackage[T5]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{balance}
+\usepackage{cite}
+\usepackage{tikz}
+\usepackage{microtype}
+\usepackage[hidelinks]{hyperref}
+\urlstyle{same}
+
+\begin{document}
+
+\title{Hirota-BiNN: A Bilinear Differential Recurrent Network for Low-Resource Educational Sentiment Analysis}
+
+\author{
+\IEEEauthorblockN{1\textsuperscript{st} Nguyen Minh Tuan}
+\IEEEauthorblockA{Faculty of Information Technology \\
+Posts and Telecommunications Institute of Technology\\
+Ho Chi Minh City, 700000, Viet Nam \\
+minhtuan@ptit.edu.vn}
+\and
+\IEEEauthorblockN{2\textsuperscript{nd} Mo Ha Mach Bu Ba Ka*}
+\IEEEauthorblockA{Faculty of Information Technology \\
+Posts and Telecommunications Institute of Technology\\
+Ho Chi Minh City, 700000, Viet Nam \\
+*Corresponding author: n23dccn164@student.ptithcm.edu.vn}
+\and
+\IEEEauthorblockN{3\textsuperscript{rd} Thai Ngoc Thi}
+\IEEEauthorblockA{Faculty of Information Technology \\
+Posts and Telecommunications Institute of Technology\\
+Ho Chi Minh City, Viet Nam \\
+n23dccn126@student.ptithcm.edu.vn}
+\and
+\IEEEauthorblockN{4\textsuperscript{th} Le Dinh Bao}
+\IEEEauthorblockA{Faculty of Information Technology \\
+Posts and Telecommunications Institute of Technology\\
+Ho Chi Minh City, Viet Nam \\
+n23dccn141@student.ptithcm.edu.vn}
+}
+
+\maketitle
+
+\begin{abstract}
+Automated sentiment analysis of Vietnamese student feedback is essential for objective pedagogical evaluation and quality assurance. However, standard bidirectional recurrent neural networks combine forward and backward states via linear concatenation or addition, failing to capture non-linear, destructive or constructive token collisions at sentiment pivots. We propose the Hirota bilinear neural network (Hirota-BiNN), adapting Hirota's bilinear differential operator from mathematical physics into discrete neural sequence modeling. We formulate a dual-channel interaction comprising an antisymmetric differential term ($\mathbf{z}_{\text{diff}, t}$) to isolate directional polarity divergence alongside a symmetric multiplicative term ($\mathbf{z}_{\text{mult}, t}$) for contextual reinforcement, aggregated via length-masked self-attention. On the benchmark UIT-VSFC corpus, Hirota-BiNN establishes a precision-oriented inductive bias that suppresses false positive leakage into the scarce 7.0\% neutral category (+4.67\% peak precision over BiLSTM; +1.55\% across seeds) while matching BiLSTM in overall discriminability ($89.97 \pm 0.51\%$ Acc) and decisively outperforming compact non-pretrained Transformers (+1.74\% Macro-F1) and SimpleRNN (+1.27\% Macro-F1). Across multiple initializations, Hirota-BiNN sustains robust accuracy with 0.07~ms CPU latency and merely 592k parameters.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Vietnamese sentiment analysis, UIT-VSFC, Hirota operator, bilinear neural networks, educational sentiment analysis, low-resource NLP
+\end{IEEEkeywords}
+
+\input{sections/01_introduction}
+\input{sections/02_related_work}
+\input{sections/03_methodology}
+\input{sections/04_experiments}
+\input{sections/05_conclusion}
+
+\input{sections/06_references}
+
+\end{document}

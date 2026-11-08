@@ -6,7 +6,12 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 import torch
+import matplotlib
+matplotlib.rcParams['pdf.fonttype'] = 42
+matplotlib.rcParams['ps.fonttype'] = 42
 import matplotlib.pyplot as plt
+plt.rcParams['font.sans-serif'] = ['Segoe UI', 'Arial', 'DejaVu Sans']
+plt.rcParams['font.family'] = 'sans-serif'
 import seaborn as sns
 from src.data.vocab import Vocabulary
 from src.models.hirota_binn_v2 import HirotaBiNNv2
@@ -50,7 +55,7 @@ def run_visualization():
         "giảng viên trẻ nhiệt huyết nhưng thiếu kinh nghiệm"
     ]
 
-    fig, axes = plt.subplots(len(sample_sentences), 1, figsize=(9, 6), constrained_layout=True)
+    fig, axes = plt.subplots(len(sample_sentences), 1, figsize=(8.5, 4.3), constrained_layout=True)
     if len(sample_sentences) == 1:
         axes = [axes]
 

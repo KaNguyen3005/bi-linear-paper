@@ -1,0 +1,162 @@
+\documentclass[tikz,border=6pt]{standalone}
+\usepackage{amsmath,amssymb}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning, calc, shapes.geometric}
+
+% Academic Journal Color Palette (Slate, Muted Crimson, Deep Sage, Warm Sand)
+\definecolor{acadslate}{RGB}{30, 41, 59}        % Slate 800 (Dark text, titles, headbox)
+\definecolor{acadmidgray}{RGB}{71, 85, 105}      % Slate 600 (Operator borders, arrows)
+\definecolor{acadsubgray}{RGB}{100, 116, 139}    % Slate 500 (Subtext)
+\definecolor{databoxbg}{RGB}{241, 245, 249}      % Slate 100 (Subtle cool fill for data/input)
+\definecolor{databoxborder}{RGB}{51, 65, 85}     % Slate 700 (Border for data/input)
+
+\definecolor{diffbg}{RGB}{252, 242, 242}         % Soft academic brick tint
+\definecolor{diffborder}{RGB}{158, 42, 43}       % Muted academic crimson/brick
+\definecolor{diffsub}{RGB}{138, 30, 30}          % Deep crimson subtext
+
+\definecolor{multbg}{RGB}{242, 248, 244}         % Soft academic sage tint
+\definecolor{multborder}{RGB}{46, 117, 89}       % Muted academic forest sage
+\definecolor{multsub}{RGB}{36, 95, 72}           % Deep sage subtext
+
+\definecolor{skipbg}{RGB}{248, 249, 250}         % Neutral gray fill
+\definecolor{skipborder}{RGB}{148, 163, 184}     % Neutral gray border
+
+\definecolor{attnbg}{RGB}{254, 251, 242}         % Warm ivory sand tint
+\definecolor{attnborder}{RGB}{180, 130, 40}      % Refined muted amber/bronze
+
+\begin{document}
+\begin{tikzpicture}[
+    font=\sffamily\footnotesize,
+    >=Stealth,
+    every node/.style={align=center},
+    basebox/.style={draw, rounded corners=3pt, line width=0.75pt, inner sep=3.5pt},
+    databox/.style={basebox, fill=databoxbg, draw=databoxborder},
+    opbox/.style={basebox, fill=white, draw=acadmidgray},
+    diffbox/.style={basebox, fill=diffbg, draw=diffborder},
+    multbox/.style={basebox, fill=multbg, draw=multborder},
+    skipbox/.style={basebox, fill=skipbg, draw=skipborder},
+    attnbox/.style={basebox, fill=attnbg, draw=attnborder},
+    headbox/.style={basebox, fill=acadslate, draw=acadslate, text=white, font=\sffamily\bfseries\footnotesize}
+]
+
+    % =========================================================================
+    % PANEL (a): Macro-Architecture Pipeline (Top Flow)
+    % =========================================================================
+    \node[anchor=west, font=\sffamily\bfseries\small, text=acadslate] (title_a) at (0.0, 4.80) {
+        (a) Macro-Architecture Pipeline (End-to-End Sequence Classification Flow)
+    };
+
+    \node[databox, text width=2.40cm, minimum height=1.02cm] (tok) at (1.30, 3.40) {
+        \textbf{Token Sequence}\\
+        $\mathbf{x} = (x_1, \dots, x_T)$\\
+        \scriptsize $T \le 24$
+    };
+
+    \node[opbox, text width=2.40cm, minimum height=1.02cm, right=0.45cm of tok] (emb) {
+        \textbf{Word Embedding}\\
+        $\mathbf{e}_t \in \mathbb{R}^D$\\
+        \scriptsize ($D = 128$)
+    };
+
+    \node[opbox, text width=2.45cm, minimum height=1.02cm, right=0.45cm of emb] (bilstm) {
+        \textbf{BiLSTM Encoder}\\
+        $\vec{\mathbf{h}}_t, \overleftarrow{\mathbf{h}}_t \in \mathbb{R}^H$\\
+        \scriptsize ($H = 128$)
+    };
+
+    \node[diffbox, text width=2.65cm, minimum height=1.02cm, line width=1.1pt, right=0.45cm of bilstm] (hirota_macro) {
+        \textbf{Hirota Fusion Layer}\\
+        $\mathbf{Z}_t \in \mathbb{R}^H$\\
+        \scriptsize\color{diffsub}\textbf{[Pointwise details in (b)]}
+    };
+
+    \node[attnbox, text width=2.40cm, minimum height=1.02cm, right=0.45cm of hirota_macro] (attn) {
+        \textbf{Masked Attention}\\
+        $\mathbf{c} = \sum_{t=1}^T \alpha_t \mathbf{Z}_t$\\
+        \scriptsize $\mathbf{c} \in \mathbb{R}^H$
+    };
+
+    \node[headbox, text width=2.25cm, minimum height=1.02cm, right=0.45cm of attn] (cls) {
+        \textbf{Sentiment Head}\\
+        $\hat{\mathbf{y}} = \mathbf{W}_{\text{cls}}\mathbf{c} + \mathbf{b}_{\text{cls}}$\\
+        \scriptsize Neg / Neu / Pos
+    };
+
+    % Panel (a) Connections
+    \draw[->, line width=0.75pt, acadmidgray] (tok) -- (emb);
+    \draw[->, line width=0.75pt, acadmidgray] (emb) -- (bilstm);
+    \draw[->, line width=0.75pt, acadmidgray] (bilstm) -- (hirota_macro);
+    \draw[->, line width=0.75pt, acadmidgray] (hirota_macro) -- (attn);
+    \draw[->, line width=0.75pt, acadmidgray] (attn) -- (cls);
+
+    % Subtle Divider Line
+    \draw[acadmidgray!30, line width=0.5pt, dashed] (0.0, 2.50) -- (16.6, 2.50);
+
+    % =========================================================================
+    % PANEL (b): Pointwise Hirota Bilinear Fusion Operator (Bottom Flow)
+    % =========================================================================
+    \node[anchor=west, font=\sffamily\bfseries\small, text=acadslate] (title_b) at (0.0, 2.15) {
+        (b) Pointwise Hirota Bilinear Fusion Operator (Token-Level Micro-Architecture at Position $t$)
+    };
+
+    % Center Channels (Explicit, non-overlapping coordinates)
+    \node[diffbox, text width=6.9cm] (z_diff) at (7.8, 0.55) {
+        \textbf{Antisymmetric Differential Channel} $\mathbf{z}_{\text{diff}, t} \in \mathbb{R}^H$\\
+        $\mathbf{z}_{\text{diff}, t} = (\mathbf{W}_1 \vec{\mathbf{h}}_t) \odot \overleftarrow{\mathbf{h}}_t - \vec{\mathbf{h}}_t \odot (\mathbf{W}_2 \overleftarrow{\mathbf{h}}_t)$\\
+        \scriptsize\textit{\color{diffsub}Isolates directional divergence \& polarity collision}
+    };
+
+    \node[multbox, text width=6.9cm] (z_mult) at (7.8, -0.75) {
+        \textbf{Symmetric Multiplicative Channel} $\mathbf{z}_{\text{mult}, t} \in \mathbb{R}^H$\\
+        $\mathbf{z}_{\text{mult}, t} = (\mathbf{W}_m^f \vec{\mathbf{h}}_t) \odot (\mathbf{W}_m^g \overleftarrow{\mathbf{h}}_t)$\\
+        \scriptsize\textit{\color{multsub}Captures second-order contextual concordance}
+    };
+
+    \node[skipbox, text width=6.9cm] (z_skip) at (7.8, -2.05) {
+        \textbf{Linear Residual Skip Channel} $\mathbf{z}_{\text{skip}, t} \in \mathbb{R}^{2H}$\\
+        $\mathbf{z}_{\text{skip}, t} = [\vec{\mathbf{h}}_t \,\|\, \overleftarrow{\mathbf{h}}_t]$\\
+        \scriptsize\textit{\color{acadsubgray}Preserves first-order recurrent representations}
+    };
+
+    % Left: BiLSTM Input representations (aligned vertically with z_mult)
+    \node[databox, text width=2.40cm, font=\footnotesize] (in_box) at (1.30, -0.75) {
+        \textbf{BiLSTM Outputs}\\
+        $\vec{\mathbf{h}}_t, \overleftarrow{\mathbf{h}}_t \in \mathbb{R}^H$\\
+        \scriptsize Token position $t$
+    };
+
+    % Distribution Trunk
+    \coordinate (b_trunk) at ($(z_mult.west) + (-0.95cm, 0)$);
+
+    \draw[line width=0.75pt, acadmidgray] (in_box.east) -- (b_trunk);
+    \draw[line width=0.75pt, acadmidgray] ($(b_trunk |- z_diff.west)$) -- ($(b_trunk |- z_skip.west)$);
+    \draw[->, line width=0.75pt, acadmidgray] ($(b_trunk |- z_diff.west)$) -- (z_diff.west);
+    \draw[->, line width=0.75pt, acadmidgray] (b_trunk) -- (z_mult.west);
+    \draw[->, line width=0.75pt, acadmidgray] ($(b_trunk |- z_skip.west)$) -- (z_skip.west);
+
+    % Right: Non-linear Projection Block (aligned vertically with z_mult)
+    \node[opbox, text width=3.4cm, inner sep=4.5pt, right=1.55cm of z_mult] (proj) {
+        \textbf{Composite Projection}\\
+        \vspace{1.5pt}
+        $\mathbf{z}_{\text{comp}, t} = \begin{bmatrix} \mathbf{z}_{\text{diff}, t} \\ \mathbf{z}_{\text{mult}, t} \\ \mathbf{z}_{\text{skip}, t} \end{bmatrix} \in \mathbb{R}^{4H}$\\
+        \vspace{2pt}
+        $\mathbf{Z}_t = \text{GELU}(\text{LN}(\mathbf{W}_{\text{proj}} \mathbf{z}_{\text{comp}, t} + \mathbf{b}))$\\
+        \vspace{1.5pt}
+        \scriptsize $\mathbf{Z}_t \in \mathbb{R}^H$
+    };
+
+    % Connections from 3 Channels to Projection Block
+    \draw[line width=0.75pt, acadmidgray] (z_diff.east) -- node[above=1.5pt, font=\scriptsize\bfseries, text=acadslate] {$\mathbf{z}_{\text{diff}, t}$} ++(0.85cm, 0) coordinate (cdiff);
+    \draw[->, line width=0.75pt, acadmidgray] (cdiff) |- (proj.150);
+
+    \draw[->, line width=0.75pt, acadmidgray] (z_mult.east) -- node[above=1.5pt, font=\scriptsize\bfseries, text=acadslate] {$\mathbf{z}_{\text{mult}, t}$} (proj.west);
+
+    \draw[line width=0.75pt, acadmidgray] (z_skip.east) -- node[below=1.5pt, font=\scriptsize\bfseries, text=acadslate] {$\mathbf{z}_{\text{skip}, t}$} ++(0.85cm, 0) coordinate (cskip);
+    \draw[->, line width=0.75pt, acadmidgray] (cskip) |- (proj.210);
+
+    % Output Arrow
+    \draw[->, line width=1.0pt, acadslate] (proj.east) -- ++(1.3cm, 0) 
+        node[right=2pt, font=\small\bfseries, text=acadslate] {$\mathbf{Z}_t \in \mathbb{R}^H$\\ \scriptsize\normalfont to Attention};
+
+\end{tikzpicture}
+\end{document}

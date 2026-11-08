@@ -17,6 +17,7 @@
 \usepackage{listings}%
 \usepackage{tikz}
 \usepackage{microtype}
+\usepackage{balance}
 
 \theoremstyle{thmstyleone}%
 \newtheorem{theorem}{Theorem}%
@@ -41,7 +42,7 @@
 
 \affil*[1]{\orgdiv{Faculty of Information Technology}, \orgname{Posts and Telecommunications Institute of Technology}, \orgaddress{\city{Ho Chi Minh City}, \postcode{700000}, \country{Vietnam}}}
 
-\abstract{Automated sentiment analysis of Vietnamese student feedback is essential for objective pedagogical evaluation and quality assurance. However, standard bidirectional recurrent neural networks combine forward and backward states via linear concatenation or addition, failing to capture non-linear, destructive or constructive token collisions. We propose the Hirota bilinear neural network (Hirota-BiNN), adapting Hirota's bilinear differential operator from soliton wave physics into discrete neural sequence modeling. We present sequence-level Hirota-BiNN (base) and token-level attentive Hirota-BiNN (proposed). On the UIT-VSFC benchmark, Hirota-BiNN (proposed) achieves state-of-the-art performance among compact, non-pretrained sequence architectures with 90.46\% accuracy and 76.32\% Macro-F1 (+0.69\% Macro-F1 over BiLSTM, +1.74\% over Transformer), operating at 0.07~ms CPU latency with only 592k parameters.}
+\abstract{Automated sentiment analysis of Vietnamese student feedback is essential for objective pedagogical evaluation and quality assurance. However, standard bidirectional recurrent neural networks combine forward and backward states via linear concatenation or addition, failing to capture non-linear, destructive or constructive token collisions at sentiment pivots. We propose the Hirota bilinear neural network (Hirota-BiNN), adapting Hirota's bilinear differential operator from mathematical physics into discrete neural sequence modeling. We formulate a dual-channel interaction comprising an antisymmetric differential term ($\mathbf{z}_{\text{diff}, t}$) to isolate directional polarity divergence alongside a symmetric multiplicative term ($\mathbf{z}_{\text{mult}, t}$) for contextual reinforcement, aggregated via length-masked self-attention. On the benchmark UIT-VSFC corpus, Hirota-BiNN establishes a precision-oriented inductive bias that suppresses false positive leakage into the scarce 7.0\% neutral category (+4.67\% peak precision over BiLSTM; +1.55\% across seeds) while matching BiLSTM in overall discriminability ($89.97 \pm 0.51\%$ Acc) and decisively outperforming compact non-pretrained Transformers (+1.74\% Macro-F1) and SimpleRNN (+1.27\% Macro-F1). Across multiple initializations, Hirota-BiNN sustains robust accuracy with 0.07~ms CPU latency and merely 592k parameters.}
 
 \keywords{Bilinear Neural Networks, Hirota Operator, Educational Sentiment Analysis, Low-Resource NLP}
 
@@ -53,6 +54,37 @@
 \input{sections/04_experiments.tex}
 \input{sections/05_conclusion.tex}
 
+\makeatletter
+\renewenvironment{thebibliography}[1]{%
+  \bibsection
+  \parindent\z@
+  \bibpreamble
+  \footnotesize
+  \list{\@biblabel{\arabic{NAT@ctr}}}{\@openbib@code
+    \usecounter{NAT@ctr}%
+    \let\p@NAT@ctr\@empty
+    \renewcommand\theNAT@ctr{\arabic{NAT@ctr}}%
+    \setlength{\itemsep}{0pt}%
+    \setlength{\parsep}{\z@}%
+    \setlength{\partopsep}{\z@}%
+    \setlength{\topsep}{\z@}%
+  }%
+  \ifNAT@openbib
+    \renewcommand\newblock{\par}%
+  \else
+    \renewcommand\newblock{\hskip .11em \@plus.33em \@minus.07em}%
+  \fi
+  \sloppy\clubpenalty4000\widowpenalty4000
+  \sfcode`\.\@m
+}{%
+  \def\@noitemerr{%
+    \PackageWarning{natbib}{Empty `thebibliography' environment}%
+  }%
+  \endlist
+  \bibcleanup
+}
+\makeatother
+\balance
 \bibliography{references}
 
 \end{document}

@@ -76,7 +76,12 @@ def process_ablations(results_dir: Path):
 
 def process_multiseed(results_dir: Path):
     seeds = [42, 100, 2024, 777, 999]
-    models = ["hirota_v2", "lstm"]
+    models = ["hirota_v2", "lstm", "lstm_attn"]
+    model_labels = {
+        "hirota_v2": "Hirota-BiNN (Proposed)",
+        "lstm": "BiLSTM Baseline",
+        "lstm_attn": "BiLSTM + Attention"
+    }
     data_by_model = {m: [] for m in models}
 
     for m in models:
@@ -95,62 +100,65 @@ def process_multiseed(results_dir: Path):
                 "precision_neu": tm.get("precision_neu", tm.get("per_class", {}).get("neutral", {}).get("precision", 0.0)) * 100.0
             })
 
-    if not data_by_model["hirota_v2"] or not data_by_model["lstm"]:
+    active_models = [m for m in models if len(data_by_model[m]) > 0]
+    if not active_models:
         return
 
-    df_h = pd.DataFrame(data_by_model["hirota_v2"])
-    df_l = pd.DataFrame(data_by_model["lstm"])
+    multiseed_summary = []
+    for m in active_models:
+        df = pd.DataFrame(data_by_model[m])
+        multiseed_summary.append({
+            "Model": model_labels[m],
+            "Runs": len(df),
+            "Acc Mean": df["acc"].mean(),
+            "Acc Std": df["acc"].std(),
+            "F1 Mean": df["macro_f1"].mean(),
+            "F1 Std": df["macro_f1"].std(),
+            "F1_neu Mean": df["f1_neu"].mean(),
+            "F1_neu Std": df["f1_neu"].std(),
+            "P_neu Mean": df["precision_neu"].mean(),
+            "P_neu Std": df["precision_neu"].std(),
+        })
 
-    # Compute p-values if seeds match
-    p_val_f1 = stats.ttest_rel(df_h["macro_f1"], df_l["macro_f1"]).pvalue if len(df_h) == len(df_l) and len(df_h) > 1 else None
-    p_val_acc = stats.ttest_rel(df_h["acc"], df_l["acc"]).pvalue if len(df_h) == len(df_l) and len(df_h) > 1 else None
-
-    multiseed_summary = [
-        {
-            "Model": "Hirota-BiNN (Proposed)",
-            "Acc Mean": df_h["acc"].mean(),
-            "Acc Std": df_h["acc"].std(),
-            "F1 Mean": df_h["macro_f1"].mean(),
-            "F1 Std": df_h["macro_f1"].std(),
-            "F1_neu Mean": df_h["f1_neu"].mean(),
-            "F1_neu Std": df_h["f1_neu"].std(),
-            "P_neu Mean": df_h["precision_neu"].mean(),
-            "P_neu Std": df_h["precision_neu"].std(),
-        },
-        {
-            "Model": "BiLSTM Baseline",
-            "Acc Mean": df_l["acc"].mean(),
-            "Acc Std": df_l["acc"].std(),
-            "F1 Mean": df_l["macro_f1"].mean(),
-            "F1 Std": df_l["macro_f1"].std(),
-            "F1_neu Mean": df_l["f1_neu"].mean(),
-            "F1_neu Std": df_l["f1_neu"].std(),
-            "P_neu Mean": df_l["precision_neu"].mean(),
-            "P_neu Std": df_l["precision_neu"].std(),
-        }
-    ]
     pd.DataFrame(multiseed_summary).to_csv(results_dir / "multiseed_summary.csv", index=False)
+    print(f"[OK] Generated {results_dir / 'multiseed_summary.csv'}")
 
     # Format LaTeX
     tex_lines = [
         r"\begin{table}[htbp]",
         r"\centering",
-        r"\caption{Multi-Seed Robustness Evaluation (Mean $\pm$ Std across 5 seeds: 42, 100, 2024, 777, 999)}",
+        r"\caption{Multi-Seed Robustness Evaluation (Mean $\pm$ Std across seeds: 42, 100, 2024, 777, 999)}",
         r"\label{tab:multiseed_results}",
         r"\begin{tabular}{lcccc}",
         r"\toprule",
         r"\textbf{Model} & \textbf{Acc (\%)} & \textbf{Macro-F1 (\%)} & \textbf{F1$_{\text{neu}}$ (\%)} & \textbf{P$_{\text{neu}}$ (\%)} \\",
-        r"\midrule",
-        f"\\textbf{{Hirota-BiNN (Proposed)}} & \\textbf{{{df_h['acc'].mean():.2f} $\\pm$ {df_h['acc'].std():.2f}}} & \\textbf{{{df_h['macro_f1'].mean():.2f} $\\pm$ {df_h['macro_f1'].std():.2f}}} & {df_h['f1_neu'].mean():.2f} $\\pm$ {df_h['f1_neu'].std():.2f} & \\textbf{{{df_h['precision_neu'].mean():.2f} $\\pm$ {df_h['precision_neu'].std():.2f}}} \\\\",
-        f"BiLSTM Baseline & {df_l['acc'].mean():.2f} $\\pm$ {df_l['acc'].std():.2f} & {df_l['macro_f1'].mean():.2f} $\\pm$ {df_l['macro_f1'].std():.2f} & {df_l['f1_neu'].mean():.2f} $\\pm$ {df_l['f1_neu'].std():.2f} & {df_l['precision_neu'].mean():.2f} $\\pm$ {df_l['precision_neu'].std():.2f} \\\\",
+        r"\midrule"
+    ]
+    for row in multiseed_summary:
+        is_prop = "Proposed" in row["Model"]
+        pfx = r"\textbf{" if is_prop else ""
+        sfx = "}" if is_prop else ""
+        tex_lines.append(
+            f"{pfx}{row['Model']}{sfx} & {pfx}{row['Acc Mean']:.2f} $\\pm$ {row['Acc Std']:.2f}{sfx} & "
+            f"{pfx}{row['F1 Mean']:.2f} $\\pm$ {row['F1 Std']:.2f}{sfx} & "
+            f"{row['F1_neu Mean']:.2f} $\\pm$ {row['F1_neu Std']:.2f} & "
+            f"{pfx}{row['P_neu Mean']:.2f} $\\pm$ {row['P_neu Std']:.2f}{sfx} \\\\"
+        )
+    tex_lines.extend([
         r"\bottomrule",
         r"\end{tabular}",
         r"\end{table}"
-    ]
+    ])
     (results_dir / "multiseed_table.tex").write_text("\n".join(tex_lines), encoding="utf-8")
     print(f"[OK] Generated {results_dir / 'multiseed_table.tex'}")
-    if p_val_f1 is not None:
-        print(f"Paired t-test Macro-F1 p-value: {p_val_f1:.4e} (Significant: {p_val_f1 < 0.05})")
+
+    if "hirota_v2" in active_models and "lstm" in active_models:
+        df_h = pd.DataFrame(data_by_model["hirota_v2"])
+        df_l = pd.DataFrame(data_by_model["lstm"])
+        if len(df_h) == len(df_l) and len(df_h) > 1:
+            p_val_f1 = stats.ttest_rel(df_h["macro_f1"], df_l["macro_f1"]).pvalue
+            p_val_acc = stats.ttest_rel(df_h["acc"], df_l["acc"]).pvalue
+            print(f"Paired t-test Macro-F1 p-value (Hirota vs BiLSTM): {p_val_f1:.4e} (Significant: {p_val_f1 < 0.05})")
 
 def main():
     results_dir = Path("results")
