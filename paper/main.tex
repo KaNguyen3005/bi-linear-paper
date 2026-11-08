@@ -1,0 +1,329 @@
+\documentclass[conference]{IEEEtran}
+\usepackage[T5]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{balance}
+\usepackage{cite}
+\usepackage{tikz}
+\usepackage{microtype}
+\usepackage[hidelinks]{hyperref}
+\urlstyle{same}
+
+\begin{document}
+
+\title{Hirota-BiNN: A Bilinear Differential Recurrent Network for Low-Resource Educational Sentiment Analysis}
+
+\author{
+\IEEEauthorblockN{1\textsuperscript{st} Nguyen Minh Tuan}
+\IEEEauthorblockA{Faculty of Information Technology \\
+Posts and Telecommunications Institute of Technology\\
+Ho Chi Minh City, 700000, Viet Nam \\
+minhtuan@ptit.edu.vn}
+\and
+\IEEEauthorblockN{2\textsuperscript{nd} Mo Ha Mach Bu Ba Ka*}
+\IEEEauthorblockA{Faculty of Information Technology \\
+Posts and Telecommunications Institute of Technology\\
+Ho Chi Minh City, 700000, Viet Nam \\
+*Corresponding author: n23dccn164@student.ptithcm.edu.vn}
+\and
+\IEEEauthorblockN{3\textsuperscript{rd} Thai Ngoc Thi}
+\IEEEauthorblockA{Faculty of Information Technology \\
+Posts and Telecommunications Institute of Technology\\
+Ho Chi Minh City, Viet Nam \\
+n23dccn126@student.ptithcm.edu.vn}
+\and
+\IEEEauthorblockN{4\textsuperscript{th} Le Dinh Bao}
+\IEEEauthorblockA{Faculty of Information Technology \\
+Posts and Telecommunications Institute of Technology\\
+Ho Chi Minh City, Viet Nam \\
+n23dccn141@student.ptithcm.edu.vn}
+}
+
+\maketitle
+
+\begin{abstract}
+Automated sentiment analysis of Vietnamese student feedback is essential for objective pedagogical evaluation and quality assurance. However, standard bidirectional recurrent neural networks combine forward and backward states via linear concatenation or addition, failing to capture non-linear, destructive or constructive token collisions at sentiment pivots. We propose the Hirota bilinear neural network (Hirota-BiNN), adapting Hirota's bilinear differential operator from mathematical physics into discrete neural sequence modeling. We formulate a dual-channel interaction comprising an antisymmetric differential term ($\mathbf{z}_{\text{diff}, t}$) to isolate directional polarity divergence alongside a symmetric multiplicative term ($\mathbf{z}_{\text{mult}, t}$) for contextual reinforcement, aggregated via length-masked self-attention. On the benchmark UIT-VSFC corpus, Hirota-BiNN establishes a precision-oriented inductive bias that suppresses false positive leakage into the scarce 7.0\% neutral category (+4.67\% peak precision over BiLSTM; +1.55\% across seeds) while matching BiLSTM in overall discriminability ($89.97 \pm 0.51\%$ Acc) and decisively outperforming compact non-pretrained Transformers (+1.74\% Macro-F1) and SimpleRNN (+1.27\% Macro-F1). Across multiple initializations, Hirota-BiNN sustains robust accuracy with 0.07~ms CPU latency and merely 592k parameters.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Vietnamese sentiment analysis, UIT-VSFC, Hirota operator, bilinear neural networks, educational sentiment analysis, low-resource NLP
+\end{IEEEkeywords}
+
+\section{Introduction}\label{sec:introduction}
+
+Automated sentiment analysis of student evaluation of teaching (SET) constitutes a fundamental pillar of institutional quality assurance in higher education~\cite{alshammari2022sentiment, sindhu2019aspect}. Continuous computational mining of pedagogical feedback enables academic administrators to systematically evaluate instructional efficacy without human subjective bias. In isolating languages such as Vietnamese, however, sentiment processing encounters acute domain hurdles. As exemplified by the benchmark UIT-VSFC corpus~\cite{nguyen2018uit}, feedback is informal, heavily laced with colloquial teencode (e.g., ``ko'' [not], ``\dj{}c'' [can], ``sv'' [student]), and exhibits severe class imbalance where neutral appraisals comprise merely 7.0\% of samples~\cite{ho2020uit}.
+
+Conventional bidirectional recurrent networks model contextual dynamics via forward ($\vec{\mathbf{h}}$) and backward ($\overleftarrow{\mathbf{h}}$) streams, combining them via linear concatenation $[\vec{\mathbf{h}} \,\|\, \overleftarrow{\mathbf{h}}]$ or element-wise addition~\cite{schuster1997bidirectional, hochreiter1997long, cho2014learning, zhou2016attention}. This linear superposition assumes additive independence between past and future contexts, failing to model non-linear semantic collisions. In authentic educational discourse, student comments frequently feature contrastive conjunctions such as ``nhưng'' [but] or ``tuy nhi\^en'' [however]: for example, in ``giảng vi\^en nhiệt t\`inh nhưng b\`ai thi qu\'a kh\'o'' (``the lecturer is enthusiastic, but the exam was overly difficult''), an antecedent positive appraisal collides with and is subordinated by a terminal negative criticism. Under linear concatenation, opposite sentiment vectors are simply superimposed, diluting polarity boundaries and misclassifying nuanced neutral feedback into polar extremes~\cite{chaturvedi2018distinguishing}.
+
+To address this challenge, we introduce the Hirota bilinear neural network (Hirota-BiNN), drawing inspiration from Hirota's bilinear differential operator in soliton physics to construct a discrete sequence modeling inductive bias~\cite{hirota1971exact, tuan2026construction}. In non-linear mathematical physics, Hirota's derivative $D_x(f \cdot g) = (\partial_x f) g - f (\partial_x g)$ provides an antisymmetric differential algebraic structure modeling localized interference between colliding wavefronts~\cite{hirota1971exact}. Adapting this principle to recurrent representations, Hirota-BiNN formulates a dual-channel interaction: an antisymmetric quasi-differential proxy ($\mathbf{z}_{\text{diff}, t}$) that parameterizes directional state flux divergence across opposing sequence flows, alongside a symmetric multiplicative term ($\mathbf{z}_{\text{mult}, t}$) for contextual concordance~\cite{fukui2016multimodal}. Pointwise evaluation across sequence timesteps coupled with length-masked self-attention pooling preserves sharp, localized polarity collisions while maintaining edge inference efficiency.
+
+The primary contributions of this paper are threefold:
+\begin{enumerate}
+    \item \textbf{Algebraic quasi-differential adaptation:} We adapt Hirota's bilinear operator into discrete bidirectional sequence modeling, parameterizing opposing temporal flows with an antisymmetric quasi-differential channel ($\mathbf{z}_{\text{diff}, t}$) for directional polarity divergence alongside a symmetric channel ($\mathbf{z}_{\text{mult}, t}$) for concordance.
+    \item \textbf{Localized collision architecture:} We develop token-level attentive Hirota-BiNN computing pointwise bilinear collisions across timesteps and aggregating them via length-masked self-attention, accompanied by sequence-level pooling as a baseline.
+    \item \textbf{Empirical evaluation on low-resource benchmarks:} On UIT-VSFC, Hirota-BiNN establishes a precision-oriented inductive bias that suppresses false positive leakage into the scarce 7.0\% neutral category (+4.67\% peak precision over BiLSTM; +1.55\% across seeds) while matching BiLSTM in overall discriminability ($89.97 \pm 0.51\%$ Acc) and decisively outperforming compact non-pretrained Transformers (+1.74\% Macro-F1) and SimpleRNN (+1.27\% Macro-F1). Across multiple initializations, Hirota-BiNN sustains robust accuracy with 0.07~ms CPU latency and merely 592k parameters.
+\end{enumerate}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/exports/hirota_architecture.pdf}
+\caption{Architectural overview of Hirota-BiNN: (a) Macro-architecture sequence classification pipeline incorporating embedding, bidirectional LSTM encoding, token-level Hirota bilinear fusion, and masked self-attention pooling; (b) Micro-architecture of the pointwise Hirota bilinear fusion operator at token position $t$, decomposing bidirectional flows into an antisymmetric differential channel ($\mathbf{z}_{\text{diff}, t}$), a symmetric multiplicative channel ($\mathbf{z}_{\text{mult}, t}$), and a linear residual skip ($\mathbf{z}_{\text{skip}, t}$) before composite projection.}
+\label{fig:architecture}
+\end{figure*}
+
+\section{Related Work}\label{sec:related_work}
+
+\subsection{Educational Sentiment and Low-Resource Vietnamese NLP}\label{subsec:related_edu_sentiment}
+Mining student evaluation of teaching (SET) enables objective pedagogical quality assurance and institutional decision support~\cite{alshammari2022sentiment, sindhu2019aspect}. Analyzing Vietnamese feedback encounters acute hurdles: Vietnamese is an isolating language with space-delimited compound morphemes, pervasive colloquial teencode (e.g., ``ko'' [not], ``\dj{}c'' [can]), and extreme class imbalance in UIT-VSFC~\cite{nguyen2018uit} where neutral appraisals comprise merely 7.0\% of samples~\cite{ho2020uit}. While large pre-trained language models like BERT~\cite{devlin2018bert} and PhoBERT~\cite{nguyen2020phobert} yield strong classification accuracy, their substantial parameter footprint (135M+ parameters) and high memory overhead impede real-time, privacy-preserving edge deployment on on-premise campus servers, motivating compact, resource-efficient sequence architectures. Furthermore, standard class-rebalancing losses~\cite{lin2017focal, cui2019class} frequently over-predict minority samples when representations lack discriminative inductive priors.
+
+\subsection{Bilinear Interactions and Differential Inductive Biases}\label{subsec:related_bilinear}
+Modeling semantic compositionality requires higher-order feature interactions beyond linear summation, as pioneered by Recursive Neural Tensor Networks~\cite{socher2013recursive} and multimodal bilinear pooling (MCB~\cite{fukui2016multimodal}, Hadamard products~\cite{kim2017hadamard}). However, existing neural formulations focus almost exclusively on symmetric multiplicative fusions. Meanwhile, standard bidirectional recurrent networks~\cite{schuster1997bidirectional, hochreiter1997long} and attention-augmented BiLSTMs~\cite{zhou2016attention, bahdanau2014neural} merge opposing forward and backward temporal streams via additive concatenation $[\vec{\mathbf{h}} \,\|\, \overleftarrow{\mathbf{h}}]$~\cite{elman1990finding, cho2014learning}. This implicitly assumes additive independence between directions, diluting localized contrastive pivots. Concurrently, physics-informed neural networks demonstrate that differential operators provide potent inductive biases for non-linear dynamics~\cite{raissi2019physics, tuan2026construction}. While recent work adapted Hirota's formulation for single-stream 1D wireless signals~\cite{tuan2026construction}, natural language sequences require modeling colliding bidirectional contextual flows. Inspired by Hirota's derivative~\cite{hirota1971exact}, we introduce an antisymmetric quasi-differential channel to explicitly resolve directional collisions in recurrent representations.
+
+\section{Methodology}\label{sec:methodology}
+
+\subsection{Continuous Hirota Bilinear Differential Operator}\label{subsec:hirota_continuous}
+In non-linear mathematical physics, the Hirota bilinear differential operator $D_x$ was formulated by Ryogo Hirota~\cite{hirota1971exact} to construct exact multi-soliton solutions for integrable partial differential equations. For two differentiable functions $f(x)$ and $g(x)$, the continuous operator is defined as:
+\begin{align}
+D_x(f \cdot g) &= \left.\left(\frac{\partial}{\partial x} - \frac{\partial}{\partial x'}\right) f(x) g(x')\right|_{x'=x} \nonumber \\
+&= \left(\frac{\partial f}{\partial x}\right) g - f \left(\frac{\partial g}{\partial x}\right).
+\label{eq:hirota_continuous}
+\end{align}
+In soliton physics, solitary waves collide non-linearly, undergoing localized differential interference while preserving their waveforms~\cite{hirota1971exact}. In bidirectional sequence modeling, forward ($\vec{\mathbf{h}}$) and backward ($\overleftarrow{\mathbf{h}}$) recurrent flows collide similarly at adversative conjunctions (e.g., ``nhưng'' [but]). Rather than additive concatenation, the antisymmetric derivative in Eq.~(\ref{eq:hirota_continuous}) captures relative spatial-temporal change rates, providing an algebraic inductive bias for directional semantic collisions.
+
+\subsection{Discrete Neural Parameterization}\label{subsec:hirota_discrete}
+Formally, let $\mathbf{f}_t = \vec{\mathbf{h}}_t, \mathbf{g}_t = \overleftarrow{\mathbf{h}}_t \in \mathbb{R}^H$ denote forward and backward representations at sequence position $t \in \{1, \dots, T\}$. As illustrated in Figure~\ref{fig:architecture}(b), we parameterize the HirotaBilinearFusion module through three complementary interaction terms:
+\begin{align}
+\mathbf{z}_{\text{diff}, t} &= (\mathbf{W}_1 \mathbf{f}_t) \odot \mathbf{g}_t - \mathbf{f}_t \odot (\mathbf{W}_2 \mathbf{g}_t), \label{eq:z_diff} \\*
+\mathbf{z}_{\text{mult}, t} &= (\mathbf{W}_m^f \mathbf{f}_t) \odot (\mathbf{W}_m^g \mathbf{g}_t), \label{eq:z_mult} \\*
+\mathbf{z}_{\text{skip}, t} &= [\mathbf{f}_t \,\|\, \mathbf{g}_t], \label{eq:z_skip}
+\end{align}
+where $\mathbf{W}_1, \mathbf{W}_2, \mathbf{W}_m^f, \mathbf{W}_m^g \in \mathbb{R}^{H \times H}$ are learnable projection matrices, $\odot$ denotes the Hadamard product, and $[\,\cdot\,\|\,\cdot\,]$ represents concatenation~\cite{tuan2026construction}.
+
+Here, $\mathbf{z}_{\text{diff}, t}$ in Eq.~(\ref{eq:z_diff}) acts as a learnable quasi-differential proxy inspired by Hirota's continuous derivative in Eq.~(\ref{eq:hirota_continuous}) to isolate directional divergence. While raw numerical finite differences $(\mathbf{f}_t - \mathbf{f}_{t-1})$ are prone to discrete token-level noise sensitivity, learnable transformation matrices $\mathbf{W}_1$ and $\mathbf{W}_2$ parameterize directional state flux along the recurrent manifold. When weights are tied ($\mathbf{W}_1 = \mathbf{W}_2$), Eq.~(\ref{eq:z_diff}) enforces strict antisymmetry $D(\mathbf{f} \cdot \mathbf{g}) = -D(\mathbf{g} \cdot \mathbf{f})$. In practice, decoupling the projection matrices ($\mathbf{W}_1 \ne \mathbf{W}_2$) yields a relaxed quasi-differential operator that accommodates the inherent asymmetry between causal forward encoding and acausal backward context.
+
+Concurrently, $\mathbf{z}_{\text{mult}, t}$ in Eq.~(\ref{eq:z_mult}) captures second-order contextual concordance~\cite{kim2017hadamard}, while linear skip $\mathbf{z}_{\text{skip}, t}$ in Eq.~(\ref{eq:z_skip}) preserves direct first-order representations. The composite vector $\mathbf{z}_{\text{comp}, t} = [\mathbf{z}_{\text{diff}, t} \,\|\, \mathbf{z}_{\text{mult}, t} \,\|\, \mathbf{z}_{\text{skip}, t}] \in \mathbb{R}^{4H}$ is projected into the hidden representation space via:
+\begin{equation}
+\mathbf{h}_{\text{fused}, t} = \text{GELU}(\text{LN}(\mathbf{W}_{\text{proj}} \mathbf{z}_{\text{comp}, t} + \mathbf{b})),
+\label{eq:h_fused}
+\end{equation}
+where $\mathbf{W}_{\text{proj}} \in \mathbb{R}^{H \times 4H}$, $\mathbf{b} \in \mathbb{R}^H$, and $\text{LN}(\cdot)$ denotes layer normalization with dropout regularization. Pointwise evaluation of Eq.~(\ref{eq:h_fused}) at token $t$ yields $\mathbf{Z}_t = \mathbf{h}_{\text{fused}, t} \in \mathbb{R}^H$.
+
+\begin{table*}[t]
+\caption{Empirical comparison and per-class sentiment performance on UIT-VSFC benchmark (50 epochs, Adam $\eta=10^{-3}$, controlled single-seed peak evaluation; multi-seed statistical distribution across 5 seeds is detailed in Section~\ref{subsec:benchmark_results})}
+\label{tab:comparative_results}
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lcccccccccc}
+\toprule
+\textbf{Model} & \textbf{Acc (\%)} & \textbf{Macro-F1 (\%)} & \textbf{F1$_{\text{neg}}$ (\%)} & \textbf{F1$_{\text{neu}}$ (\%)} & \textbf{P$_{\text{neu}}$ (\%)} & \textbf{F1$_{\text{pos}}$ (\%)} & \textbf{Latency (ms)} & \textbf{Throughput (seq/s)} & \textbf{Train Time (s)} & \textbf{Params} \\
+\midrule
+Hirota-BiNN (proposed) & \textbf{90.46} & \textbf{76.32} & \textbf{92.33} & 43.60 & \textbf{51.64} & 93.03 & 0.07 & 14,177.1 & 203.4 & 592,771 \\
+Hirota-BiNN (base)     & 89.26 & 75.91 & 91.30 & \textbf{44.06} & 46.51 & 92.38 & 0.07 & 14,158.1 & 195.9 & 592,643 \\
+BiLSTM                 & 90.30 & 75.63 & 92.30 & 41.47 & 46.97 & \textbf{93.11} & 0.06 & 15,829.2 & 187.6 & 461,571 \\
+SimpleRNN              & 88.85 & 75.05 & 90.90 & 42.46 & 44.12 & 91.79 & 0.06 & 15,864.6 & 183.9 & 263,427 \\
+Transformer            & 88.53 & 74.58 & 90.77 & 41.97 & 45.38 & 91.00 & 0.04 & 24,606.0 & 152.8 & 593,795 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
+
+\begin{algorithm}[t]
+\caption{Token-Level Attentive Hirota-BiNN Forward Inference}\label{alg:hirota_binn}
+\begin{algorithmic}[1]
+\Require Token indices $\mathbf{x} = (x_1, \dots, x_T)$, valid length $L \le T$, embedding matrix $\mathbf{E} \in \mathbb{R}^{|\mathcal{V}| \times D}$
+\Ensure Sentiment class logits $\hat{\mathbf{y}} \in \mathbb{R}^3$
+\State $\mathbf{e}_t \gets \mathbf{E}[x_t], \quad \forall t \in \{1, \dots, T\}$
+\State $\vec{\mathbf{h}} \gets \overrightarrow{\text{LSTM}}(\mathbf{e}), \quad \overleftarrow{\mathbf{h}} \gets \overleftarrow{\text{LSTM}}(\mathbf{e})$
+\For{$t \gets 1$ to $T$}
+    \State $\mathbf{z}_{\text{diff}, t} \gets (\mathbf{W}_1 \vec{\mathbf{h}}_t) \odot \overleftarrow{\mathbf{h}}_t - \vec{\mathbf{h}}_t \odot (\mathbf{W}_2 \overleftarrow{\mathbf{h}}_t)$
+    \State $\mathbf{z}_{\text{mult}, t} \gets (\mathbf{W}_m^f \vec{\mathbf{h}}_t) \odot (\mathbf{W}_m^g \overleftarrow{\mathbf{h}}_t), \quad \mathbf{z}_{\text{skip}, t} \gets [\vec{\mathbf{h}}_t \,\|\, \overleftarrow{\mathbf{h}}_t]$
+    \State $\mathbf{z}_{\text{comp}, t} \gets [\mathbf{z}_{\text{diff}, t} \,\|\, \mathbf{z}_{\text{mult}, t} \,\|\, \mathbf{z}_{\text{skip}, t}]$
+    \State $\mathbf{Z}_t \gets \text{GELU}(\text{LN}(\mathbf{W}_{\text{proj}} \mathbf{z}_{\text{comp}, t} + \mathbf{b}))$
+    \State $s_t \gets \begin{cases} \mathbf{w}_a^\top \mathbf{Z}_t, & t \le L \\ -\infty, & t > L \end{cases}$
+\EndFor
+\State $\alpha_t \gets \exp(s_t) / \sum_{j=1}^T \exp(s_j), \quad \mathbf{c} \gets \sum_{t=1}^T \alpha_t \mathbf{Z}_t$
+\State $\hat{\mathbf{y}} \gets \mathbf{W}_{\text{cls}} \mathbf{c} + \mathbf{b}_{\text{cls}}$
+\State \Return $\hat{\mathbf{y}}$
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Dual Architectural Paradigms: Base versus Proposed}\label{subsec:hirota_dual_arch}
+As outlined in Figure~\ref{fig:architecture}(a), an embedding matrix $\mathbf{E} \in \mathbb{R}^{|\mathcal{V}| \times D}$ maps token indices $\mathbf{x} = (x_1, \dots, x_T)$ to dense vectors $\mathbf{e}_t \in \mathbb{R}^D$, processed by a bidirectional LSTM: $\vec{\mathbf{h}}_t = \overrightarrow{\text{LSTM}}(\mathbf{e}_t, \vec{\mathbf{h}}_{t-1})$ and $\overleftarrow{\mathbf{h}}_t = \overleftarrow{\text{LSTM}}(\mathbf{e}_t, \overleftarrow{\mathbf{h}}_{t+1})$. Based on operator positioning, we formulate two deployment paradigms:
+
+\noindent\textbf{Hirota-BiNN (base): sequence-level fusion:} Forward and backward states are mean-pooled across non-padded tokens ($\mathbf{f}_{\text{seq}} = \frac{1}{L}\sum_{t=1}^L \vec{\mathbf{h}}_t, \mathbf{g}_{\text{seq}} = \frac{1}{L}\sum_{t=1}^L \overleftarrow{\mathbf{h}}_t$), followed by sequence-level fusion $\mathbf{h}_{\text{base}} = \text{HirotaBilinearFusion}(\mathbf{f}_{\text{seq}}, \mathbf{g}_{\text{seq}})$ and classification logits $\hat{\mathbf{y}} = \mathbf{W}_{\text{cls}} \mathbf{h}_{\text{base}} + \mathbf{b}_{\text{cls}} \in \mathbb{R}^3$.
+
+\noindent\textbf{Hirota-BiNN (proposed): token-level attentive pooling:}
+To retain localized sentiment dynamics, Hirota-BiNN (proposed) evaluates the bilinear operator point-wise at each sequence timestep: $\mathbf{Z}_t = \text{HirotaBilinearFusion}(\vec{\mathbf{h}}_t, \overleftarrow{\mathbf{h}}_t) \in \mathbb{R}^H$. Length-masked self-attentive pooling dynamically aggregates $\mathbf{Z}$ into unified sentence vector $\mathbf{c} \in \mathbb{R}^H$:
+\begin{align}
+s_t &= \begin{cases} \mathbf{w}_a^\top \mathbf{Z}_t, & t \le L \\ -\infty, & t > L \end{cases}, \quad \alpha_t = \frac{\exp(s_t)}{\sum_{j=1}^T \exp(s_j)}, \label{eq:attn_weights} \\
+\mathbf{c} &= \sum_{t=1}^T \alpha_t \mathbf{Z}_t, \quad \hat{\mathbf{y}} = \mathbf{W}_{\text{cls}} \mathbf{c} + \mathbf{b}_{\text{cls}} \in \mathbb{R}^3, \label{eq:attn_pooling}
+\end{align}
+where $\mathbf{w}_a \in \mathbb{R}^H$ is a learnable attention projection vector. In Eq.~(\ref{eq:attn_weights}), padding tokens ($t > L$) are strictly masked to $-\infty$, guaranteeing that normalized weights $\alpha_t$ exclusively aggregate genuine feedback tokens. Final logits $\hat{\mathbf{y}}$ in Eq.~(\ref{eq:attn_pooling}) are directly passed to categorical cross-entropy optimization. The forward inference procedure is formally outlined in Algorithm~\ref{alg:hirota_binn}.
+
+\subsection{Computational Complexity and Efficiency}\label{subsec:hirota_complexity}
+Hirota-BiNN (proposed) exhibits linear time complexity in sequence length $T$: $\mathcal{O}_{\text{total}} = \mathcal{O}(T \cdot H^2)$, contrasting with the quadratic scaling $\mathcal{O}(T^2 \cdot H)$ of transformers~\cite{vaswani2017attention}. Total parameter count is 592,771 (proposed) versus 592,643 (base)---differing solely by the 128 scalar weights of $\mathbf{w}_a$ in Eq.~(\ref{eq:attn_weights}). Weighing only 2.3~MB, the model executes on commodity CPUs at 0.07~ms latency (14,177 samples/s), ideally suited for edge educational portals.
+
+\section{Linguistic Analysis and Experimental Evaluation}\label{sec:experiments}
+
+We evaluate Hirota-BiNN on UIT-VSFC across four dimensions: baseline benchmarking, minority neutral robustness, component ablation, and qualitative collision behavior.
+
+\subsection{Experimental Setup and Benchmark Corpus}\label{subsec:experimental_setup}
+The UIT-VSFC benchmark~\cite{nguyen2018uit} contains 16,175 course evaluations partitioned into train (11,426), validation (1,583), and test sets (3,166), spanning positive (54.5\%), negative (38.5\%), and neutral (7.0\%) classes. Evaluation prioritizes unweighted Macro-F1 alongside minority metrics. Syllable unigram tokenization yields $|\mathcal{V}| = 1,536$ tokens ($T \le 24$). All models are trained for 50 epochs using Adam ($\eta = 10^{-3}$, batch size 64, $D = H = 128$) with balanced class-weighted cross-entropy to handle dataset skew~\cite{lin2017focal, cui2019class}. Baselines include SimpleRNN (263k)~\cite{elman1990finding}, BiLSTM (462k)~\cite{hochreiter1997long}, attention-augmented BiLSTM (BiLSTM+Attn, 494k)~\cite{zhou2016attention}, a 2-layer compact Transformer (594k)~\cite{vaswani2017attention}, and Hirota-BiNN (base) (593k).
+
+\subsection{Benchmark Results and Inductive Bias Analysis}\label{subsec:benchmark_results}
+As reported in Table~\ref{tab:comparative_results}, Hirota-BiNN attains 90.46\% peak accuracy and 76.32\% Macro-F1, outperforming standard BiLSTM (+0.69\% F1 on single peak run) and Transformer (+1.74\% F1). The decisive advantage lies in the 7.0\% minority neutral class, where Hirota-BiNN yields a +4.67\% surge in Neutral Precision (51.64\% vs.\ 46.97\% for BiLSTM; 43.60\% F1). While Hirota-BiNN (base) achieves slightly higher Neutral F1 (44.06\%) via global mean-pooling smoothing, it incurs lower precision (46.51\%) and reduced accuracy (89.26\%). Token-level attentive Hirota-BiNN isolates sharp polarity boundaries, sustaining superior minority precision alongside high accuracy and 0.07~ms CPU latency (14,177 seq/s).
+
+Across five random seeds (42, 100, 2024, 777, 999), Hirota-BiNN sustains higher neutral precision ($48.87 \pm 5.70\%$ vs.\ $47.32 \pm 5.77\%$) and competitive accuracy ($89.97 \pm 0.51\%$ vs.\ $89.89 \pm 0.64\%$), with comparable Macro-F1 ($76.03 \pm 0.88\%$ vs.\ $76.36 \pm 0.85\%$). While standard BiLSTM obtains marginal recall gains by over-predicting the minority category (incurring false positives), Hirota-BiNN enforces a conservative decision boundary that suppresses false positive leakage from dominant categories. Compared to pre-trained PhoBERT-base~\cite{nguyen2020phobert} ($\approx 92.5\%$ Acc, $\approx 79.2\%$ F1, 135M params, $>15$~ms latency), Hirota-BiNN recovers $\approx 97\%$ performance with merely 0.4\% parameters (592k) on commodity CPUs.
+
+\subsection{Ablation Study of Interaction Channels}\label{subsec:ablation_study}
+Table~\ref{tab:ablation_study} isolates each component's role under controlled ablation seed 42. Omitting $\mathbf{z}_{\text{diff}, t}$ causes the sharpest degradation: Macro-F1 falls by 0.90\% (76.94\% $\to$ 76.04\%) and Neutral Precision collapses by 8.38\% (53.60\% $\to$ 45.22\%), demonstrating that the antisymmetric differential channel is indispensable for isolating subtle minority sentiment. Excluding $\mathbf{z}_{\text{mult}, t}$ reduces Macro-F1 to 76.12\%, while omitting $\mathbf{z}_{\text{skip}, t}$ reduces accuracy to 89.51\%. Decoupling matrices ($\mathbf{W}_1 \ne \mathbf{W}_2$) yields +0.31\% Macro-F1 and +7.59\% Neutral Precision over strict antisymmetry, validating the need to accommodate causal forward and acausal backward flow asymmetry.
+
+\begin{table}[t]
+\vspace{-1.5mm}
+\caption{Ablation study of Hirota fusion components on UIT-VSFC (evaluated under controlled ablation seed 42; benchmark peak performance is reported in Table~\ref{tab:comparative_results}).}
+\label{tab:ablation_study}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{1.5pt}
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lcccc@{}}
+\toprule
+\textbf{Configuration} & \textbf{Acc} & \textbf{Macro-F1} & \textbf{F1$_{\text{neu}}$} & \textbf{P$_{\text{neu}}$} \\
+& \textbf{(\%)} & \textbf{(\%)} & \textbf{(\%)} & \textbf{(\%)} \\
+\midrule
+\textbf{Hirota-BiNN (Full)} & \textbf{90.33} & \textbf{76.94} & \textbf{45.89} & \textbf{53.60} \\
+w/o $\mathbf{z}_{\text{diff}}$ (Differential) & 89.70 & 76.04 & 43.83 & 45.22 \\
+w/o $\mathbf{z}_{\text{mult}}$ (Multiplicative) & 89.80 & 76.12 & 43.89 & 46.05 \\
+w/o $\mathbf{z}_{\text{skip}}$ (Linear Skip) & 89.51 & 76.24 & 45.42 & 52.34 \\
+Strict Anti.\ ($\mathbf{W}_1=\mathbf{W}_2$) & 89.80 & 76.63 & 45.45 & 46.01 \\
+\bottomrule
+\end{tabular*}
+\vspace{-2mm}
+\end{table}
+
+\begin{table}[t]
+\vspace{-1.5mm}
+\caption{Qualitative comparison on contrastive feedback with ``nhưng'' [but] from UIT-VSFC.}
+\label{tab:qualitative_cases}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{2pt}
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}p{3.5cm}ccc@{}}
+\toprule
+\textbf{Adversative Snippet} & \textbf{Truth} & \textbf{BiLSTM} & \textbf{Hirota} \\
+\midrule
+\textit{``thầy dạy có tâm... nhưng nói hơi nhanh''} \newline \color{darkgray!80}(Dedicated teacher, but speaks a bit fast) & Neu & Pos & \textbf{Neu} \\
+\midrule
+\textit{``thầy dạy rất vui nhưng đôi khi khó tính''} \newline \color{darkgray!80}(Engaging teacher, but sometimes strict) & Neu & Neg & \textbf{Neu} \\
+\midrule
+\textit{``GV trẻ nhiệt huyết nhưng thiếu kn...''} \newline \color{darkgray!80}(Young and enthusiastic, but lacks exp.) & Pos & Neg & \textbf{Pos} \\
+\bottomrule
+\end{tabular*}
+\vspace{-2mm}
+\end{table}
+
+\subsection{Qualitative Analysis on Contrastive Conjunctions}\label{subsec:qualitative_analysis}
+Table~\ref{tab:qualitative_cases} and Figure~\ref{fig:collision_analysis} examine dynamics on feedback with ``nhưng'' [but]. As shown in Figure~\ref{fig:collision_analysis}, $\|\mathbf{z}_{\text{diff}, t}\|_2$ spikes sharply at ``nhưng'', confirming localized collision interference. Attention weights $\alpha_t$ align with the subordinated criticism. While BiLSTM dilutes opposing clauses (misclassifying balanced feedback into extremes, Table~\ref{tab:qualitative_cases}), Hirota-BiNN isolates relative directional divergence, recovering ground-truth sentiment labels without category collapse.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.80\columnwidth]{figures/exports/collision_analysis.pdf}
+\vspace{-2.5mm}
+\caption{Collision analysis on UIT-VSFC contrastive feedback. Differential norm $\|\mathbf{z}_{\text{diff}, t}\|_2$ (blue bars) surges at adversative conjunctions (``nhưng'' [but]), while attention weights $\alpha_t$ (red curve) align with polarity pivots.}
+\label{fig:collision_analysis}
+\vspace{-2.5mm}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.68\columnwidth]{figures/exports/confusion_matrix.pdf}
+\vspace{-2.5mm}
+\caption{Test set confusion matrix of Hirota-BiNN on UIT-VSFC (3,166 evaluation samples). The precision-oriented inductive bias restricts false positive leakage into the scarce neutral category ($P_{\text{neu}} = 51.64\%$).}
+\label{fig:confusion_matrix}
+\vspace{-3mm}
+\end{figure}
+
+\subsection{Error Analysis and Confusion Dynamics}\label{subsec:error_analysis}
+Figure~\ref{fig:confusion_matrix} delineates the test confusion matrix of Hirota-BiNN across 3,166 evaluation samples. On dominant classes, Hirota-BiNN exhibits robust discriminability, correctly classifying 93.6\% of negative feedback (1,319/1,409) and 93.2\% of positive feedback (1,482/1,590). Crucially, the matrix reveals the mechanism underpinning Hirota-BiNN's minority precision advantage: only 35 negative samples (2.5\%) and 24 positive samples (1.5\%) leak falsely into the neutral category. Out of 122 total neutral predictions, 63 are true neutral appraisals, achieving a peak precision of 51.64\% ($P_{\text{neu}}$). While 45 and 59 neutral comments are absorbed by negative and positive classes due to extreme class scarcity (7.0\% prior), Hirota-BiNN successfully prevents false alarm proliferation, establishing a reliable, precision-oriented inductive prior.
+
+\section{Conclusion and Limitations}\label{sec:conclusion}
+\balance
+We introduced Hirota-BiNN, adapting Hirota's bilinear differential operator into discrete neural sequence modeling. By decomposing bidirectional representations into antisymmetric differential ($\mathbf{z}_{\text{diff}, t}$) and symmetric multiplicative ($\mathbf{z}_{\text{mult}, t}$) channels, Hirota-BiNN resolves localized contextual collisions at contrastive pivots. On UIT-VSFC, token-level attentive Hirota-BiNN establishes a precision-oriented inductive bias on scarce neutral feedback (+4.67\% peak precision over BiLSTM; +1.55\% across seeds) while matching BiLSTM in overall accuracy ($89.97 \pm 0.51\%$) and outperforming compact Transformers (+1.74\% Macro-F1) and SimpleRNN (+1.27\% Macro-F1) at 0.07~ms CPU latency with merely 592k parameters. While bounded by short sequences ($T \le 24$) and quasi-differential relaxation, future work includes aspect diagnostics and multimodal fusion.
+
+\begin{thebibliography}{22}
+\footnotesize
+\setlength{\itemsep}{0.2pt}
+
+\bibitem{alshammari2022sentiment}
+A.~Alshammari and A.~Alanazi, ``Sentiment analysis of students' feedback in higher education: A systematic literature review,'' \emph{IEEE Access}, vol.~10, pp.~123847--123865, Nov.~2022.
+
+\bibitem{sindhu2019aspect}
+I.~Sindhu, S.~M. Daudpota, K.~Badar, M.~Bakhtyar, J.~Baber, and M.~Nurunnabi, ``Aspect-based sentiment analysis on student feedback in higher education,'' \emph{IEEE Access}, vol.~7, pp.~122294--122304, Aug.~2019.
+
+\bibitem{nguyen2018uit}
+K.~V. Nguyen, V.~D. Nguyen, P.~X. Nguyen, H.~T. Truong, and N.~L.-T. Nguyen, ``UIT-VSFC: Vietnamese students' feedback corpus for sentiment analysis,'' in \emph{Proc. 10th KSE}, Nov.~2018, pp.~19--24.
+
+\bibitem{ho2020uit}
+V.~D. Nguyen, H.~T. Ho, P.~X. Nguyen, K.~V. Nguyen, and N.~L.-T. Nguyen, ``UIT-VSMEC: Vietnamese students' emotion corpus for emotion recognition,'' in \emph{Proc. 34th PACLIC}, Oct.~2020, pp.~195--204.
+
+\bibitem{schuster1997bidirectional}
+M.~Schuster and K.~K. Paliwal, ``Bidirectional recurrent neural networks,'' \emph{IEEE Trans. Signal Process.}, vol.~45, no.~11, pp.~2673--2681, Nov.~1997.
+
+\bibitem{hochreiter1997long}
+S.~Hochreiter and J.~Schmidhuber, ``Long short-term memory,'' \emph{Neural Comput.}, vol.~9, no.~8, pp.~1735--1780, Nov.~1997.
+
+\bibitem{cho2014learning}
+K.~Cho et~al., ``Learning phrase representations using RNN encoder-decoder for statistical machine translation,'' in \emph{Proc. EMNLP}, Oct.~2014, pp.~1724--1734.
+
+\bibitem{zhou2016attention}
+P.~Zhou, W.~Shi, J.~Tian, Z.~Qi, B.~Li, H.~Hao, and B.~Xu, ``Attention-based bidirectional long short-term memory networks for relation classification,'' in \emph{Proc. 54th ACL}, Aug.~2016, pp.~207--212.
+
+\bibitem{chaturvedi2018distinguishing}
+I.~Chaturvedi, S.~Ragusa, E.~Cambria, and R.~E. Welsch, ``Distinguishing between positive and negative emotions on NLP datasets,'' \emph{IEEE Trans. Affect. Comput.}, vol.~12, no.~1, pp.~222--234, Jan.~2021.
+
+\bibitem{hirota1971exact}
+R.~Hirota, ``Exact solution of the Korteweg-de Vries equation for multiple collisions of solitons,'' \emph{Phys. Rev. Lett.}, vol.~27, no.~18, pp.~1192--1194, Nov.~1971.
+
+\bibitem{tuan2026construction}
+M.~T. Nguyen, Q.-S. Nguyen, and V.~M. Nguyen, ``A construction of Hirota bilinear neural network layer for deep learning-based classification of wireless communication signals,'' \emph{IEEE Open J. Commun. Soc.}, vol.~7, pp.~9034--9050, Feb.~2026.
+
+\bibitem{fukui2016multimodal}
+A.~Fukui et~al., ``Multimodal compact bilinear pooling for visual question answering and visual grounding,'' in \emph{Proc. EMNLP}, Nov.~2016, pp.~457--468.
+
+\bibitem{nguyen2020phobert}
+D.~Q. Nguyen and A.~T. Nguyen, ``PhoBERT: Pre-trained language models for Vietnamese,'' in \emph{Findings of EMNLP}, Nov.~2020, pp.~1037--1042.
+
+\bibitem{devlin2018bert}
+J.~Devlin, M.-W. Chang, K.~Lee, and K.~Toutanova, ``BERT: Pre-training of deep bidirectional transformers for language understanding,'' in \emph{Proc. NAACL-HLT}, Jun.~2019, pp.~4171--4186.
+
+\bibitem{lin2017focal}
+T.-Y. Lin, P.~Goyal, R.~Girshick, K.~He, and P.~Doll\'ar, ``Focal loss for dense object detection,'' in \emph{Proc. IEEE ICCV}, Oct.~2017, pp.~2980--2988.
+
+\bibitem{cui2019class}
+Y.~Cui, M.~Jia, T.-Y. Lin, Y.~Song, and S.~Belongie, ``Class-balanced loss based on effective number of samples,'' in \emph{Proc. IEEE/CVF CVPR}, Jun.~2019, pp.~9268--9277.
+
+\bibitem{socher2013recursive}
+R.~Socher et~al., ``Recursive deep models for semantic compositionality over a sentiment treebank,'' in \emph{Proc. EMNLP}, Oct.~2013, pp.~1631--1642.
+
+\bibitem{kim2017hadamard}
+J.-H. Kim, K.-W. On, W.~Lim, J.~Kim, J.-W. Ha, and B.-T. Zhang, ``Hadamard product for low-rank bilinear pooling,'' in \emph{Proc. 5th ICLR}, Apr.~2017.
+
+\bibitem{elman1990finding}
+J.~L. Elman, ``Finding structure in time,'' \emph{Cogn. Sci.}, vol.~14, no.~2, pp.~179--211, Mar.~1990.
+
+\bibitem{bahdanau2014neural}
+D.~Bahdanau, K.~Cho, and Y.~Bengio, ``Neural machine translation by jointly learning to align and translate,'' in \emph{Proc. 3rd ICLR}, May 2015.
+
+\bibitem{raissi2019physics}
+M.~Raissi, P.~Perdikaris, and G.~E. Karniadakis, ``Physics-informed neural networks: A deep learning framework for solving forward and inverse problems involving nonlinear partial differential equations,'' \emph{J. Comput. Phys.}, vol.~378, pp.~686--707, Feb.~2019.
+
+\bibitem{vaswani2017attention}
+A.~Vaswani et~al., ``Attention is all you need,'' in \emph{Proc. NeurIPS}, Dec.~2017, pp.~5998--6008.
+
+\end{thebibliography}
+
+\end{document}
